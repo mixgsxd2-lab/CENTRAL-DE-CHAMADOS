@@ -21,7 +21,7 @@ from hotelaria.models import (
     STATUS_PENDENTE, STATUS_ANDAMENTO, STATUS_FINALIZADO,
     CONFIRMACAO_PENDENTE, CONFIRMACAO_RESOLVIDO, CONFIRMACAO_NAO_RESOLVIDO,
     CONFIRMACAO_EXPIRADA, CONFIRMACAO_NA,
-    chamado_to_dict, mensagem_to_dict, avaliacao_to_dict,
+    chamado_to_dict, mensagem_to_dict, avaliacao_to_dict, segundos_ate_poder_finalizar,
 )
 from hotelaria.services import criar_chamado_hotelaria
 
@@ -129,6 +129,17 @@ def central():
 @login_requerido
 def dashboard():
     return render_template("hotelaria/dashboard.html", servicos=SERVICOS, andares=list(ANDARES.keys()))
+
+
+@hotelaria_pages.route("/dashboard/relatorio")
+@login_requerido
+def dashboard_relatorio():
+    """Relatório do Dashboard pronto para "Salvar como PDF" (botão "PDF" do
+    Dashboard — ver static/js/relatorio_pdf.js)."""
+    return render_template(
+        "relatorio_pdf.html", modulo="hotelaria", titulo="Hotelaria", servicos=SERVICOS,
+        titulo_grafico_1="Chamados por serviço", titulo_grafico_2="Chamados por status",
+    )
 
 
 @hotelaria_pages.route("/historico")
@@ -419,6 +430,16 @@ def api_alterar_status(chamado_id):
 
     if novo_status not in (STATUS_PENDENTE, STATUS_ANDAMENTO, STATUS_FINALIZADO):
         return jsonify({"erro": "Status inválido."}), 400
+
+    if novo_status == STATUS_FINALIZADO and row["status"] != STATUS_FINALIZADO:
+        if row["status"] != STATUS_ANDAMENTO:
+            return jsonify({"erro": "Assuma o chamado antes de finalizá-lo."}), 409
+        restante = segundos_ate_poder_finalizar(row)
+        if restante > 0:
+            return jsonify({
+                "erro": f"Tempo mínimo de atendimento: aguarde {restante // 60}:{restante % 60:02d} para finalizar.",
+                "segundos_ate_finalizar": restante,
+            }), 409
 
     db = get_db()
     campos = ["status = %s"]

@@ -50,6 +50,11 @@ SERVICOS = {
 # Hotelaria não tem faixas de prioridade, então a meta é única.
 META_ESPERA_MIN = 30
 
+# Tempo mínimo de atendimento (mesma regra da Enfermagem — ver
+# enfermagem/priority.py::TEMPO_MINIMO_ATENDIMENTO_SEG): depois de assumir o
+# chamado, a equipe só pode finalizá-lo após esse intervalo.
+TEMPO_MINIMO_ATENDIMENTO_SEG = 120
+
 STATUS_PENDENTE = "pendente"
 STATUS_ANDAMENTO = "em_andamento"
 STATUS_FINALIZADO = "finalizado"
@@ -83,6 +88,16 @@ def descricao_exibicao(descricao):
     return _RE_PREFIXO_ENCAMINHADO.sub("", descricao, count=1)
 
 
+def segundos_ate_poder_finalizar(row):
+    """Segundos que ainda faltam para cumprir o tempo mínimo de atendimento
+    (0 se já pode finalizar)."""
+    iniciado_em = parse_dt(row["iniciado_em"])
+    if row["status"] != STATUS_ANDAMENTO or not iniciado_em:
+        return 0
+    decorrido = (agora() - iniciado_em).total_seconds()
+    return max(0, int(TEMPO_MINIMO_ATENDIMENTO_SEG - decorrido + 0.999))
+
+
 def chamado_to_dict(row, mensagens=None, avaliacao_row=None, nao_lida=None):
     """`row`: linha de hotelaria_chamados. `mensagens`: lista opcional de
     linhas de hotelaria_mensagens já serializadas (mensagem_to_dict).
@@ -113,6 +128,7 @@ def chamado_to_dict(row, mensagens=None, avaliacao_row=None, nao_lida=None):
         "finalizado_em": formata_data_br(finalizado_em),
         "confirmacao_resolucao": row["confirmacao_resolucao"],
         "prazo_confirmacao": row["prazo_confirmacao"],
+        "segundos_ate_finalizar": segundos_ate_poder_finalizar(row),
         "tem_avaliacao": avaliacao_row is not None,
         "nao_lida": bool(nao_lida) if nao_lida is not None else False,
         "nao_resolvido": row["status"] != STATUS_FINALIZADO,

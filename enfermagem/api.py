@@ -11,7 +11,8 @@ from timeutils import (
 )
 
 from enfermagem.acesso import (
-    acesso_atual, expirar_leito, expirar_todos, obter_token, proxima_meia_noite, status_leitos,
+    acesso_atual, expirar_leito, expirar_todos, inicio_janela_avaliacao, obter_token, proxima_meia_noite,
+    status_leitos,
 )
 from enfermagem.auth import acesso_paciente_requerido, login_requerido
 from enfermagem.constants import (
@@ -25,6 +26,7 @@ from enfermagem.models import ChamadoEnfermagem
 from enfermagem.serializers import chamado_to_dict
 from enfermagem.priority import calcular_prioridade, excedeu_sla, _tier, TEMPO_MINIMO_ATENDIMENTO_SEG
 
+from hotelaria.models import STATUS_FINALIZADO as HOTELARIA_STATUS_FINALIZADO
 from hotelaria.services import criar_chamado_hotelaria
 
 api_bp = Blueprint("enfermagem_api", __name__, url_prefix="/api/enfermagem")
@@ -144,6 +146,77 @@ def _chamado_ativo_no_leito(andar, leito):
     return _row_para_chamado(row)
 
 
+def _chamado_hotelaria_ativo_no_leito(andar, leito):
+    """Pedido de Hotelaria ainda não finalizado deste leito — mesma regra
+    "um chamado por vez" da Enfermagem, mas contada separadamente: o
+    paciente pode ter UM chamado de Enfermagem e UM de Hotelaria abertos ao
+    mesmo tempo. `andar IS NULL` cobre chamados antigos sem andar gravado."""
+    with get_db().cursor() as cursor:
+        cursor.execute(
+            """SELECT id, status FROM hotelaria_chamados
+               WHERE leito = %s AND (andar = %s OR andar IS NULL) AND status != %s
+               ORDER BY criado_em DESC LIMIT 1""",
+            (leito, andar, HOTELARIA_STATUS_FINALIZADO),
+        )
+        return cursor.fetchone()
+
+
+def _avaliacoes_pendentes_no_leito(andar, leito):
+    """Último chamado FINALIZADO e ainda NÃO avaliado de cada área deste
+    leito (dentro da janela de `inicio_janela_avaliacao`). Antes de abrir um
+    novo chamado na mesma área, o paciente precisa avaliar esse anterior."""
+    db = get_db()
+    desde = inicio_janela_avaliacao(andar, leito).isoformat(sep=" ", timespec="seconds")
+    with db.cursor() as cursor:
+        cursor.execute(
+            """SELECT id FROM enfermagem_chamados
+               WHERE andar = %s AND leito = %s AND status = %s AND avaliacao IS NULL AND finalizado_em >= %s
+               ORDER BY finalizado_em DESC LIMIT 1""",
+            (andar, leito, STATUS_FINALIZADO, desde),
+        )
+        enf = cursor.fetchone()
+        cursor.execute(
+            """SELECT c.id FROM hotelaria_chamados c
+               LEFT JOIN hotelaria_avaliacoes a ON a.chamado_id = c.id
+               WHERE c.leito = %s AND (c.andar = %s OR c.andar IS NULL) AND c.status = %s
+                 AND a.id IS NULL AND c.finalizado_em >= %s
+               ORDER BY c.finalizado_em DESC LIMIT 1""",
+            (leito, andar, HOTELARIA_STATUS_FINALIZADO, desde),
+        )
+        hot = cursor.fetchone()
+    return {
+        "enfermagem": {"id": enf["id"]} if enf else None,
+        "hotelaria": {"id": hot["id"]} if hot else None,
+    }
+
+
+def _resposta_avaliacao_pendente(area, pendente):
+    return jsonify({
+        "erro": "Avalie seu último atendimento antes de abrir um novo chamado.",
+        "avaliacao_pendente": True,
+        "area": area,
+        "chamado_id": pendente["id"],
+    }), 409
+
+
+@api_bp.route("/paciente/chamados-ativos", methods=["GET"])
+@acesso_paciente_requerido
+def chamados_ativos_paciente():
+    """Tela inicial do paciente (Enfermagem / Hotelaria): diz se o leito
+    liberado pelo QR Code já tem um chamado em andamento em cada área — o
+    cartão daquela área fica cinza e passa a levar ao acompanhamento."""
+    andar, leito = g.acesso_paciente["andar"], g.acesso_paciente["leito"]
+    enf = _chamado_ativo_no_leito(andar, leito)
+    hot = _chamado_hotelaria_ativo_no_leito(andar, leito)
+    resposta = jsonify({
+        "enfermagem": {"id": enf.id, "status": enf.status} if enf else None,
+        "hotelaria": {"id": hot["id"], "status": hot["status"]} if hot else None,
+        "avaliacao_pendente": _avaliacoes_pendentes_no_leito(andar, leito),
+    })
+    resposta.headers["Cache-Control"] = "no-store"
+    return resposta
+
+
 @api_bp.route("/chamados", methods=["POST"])
 @acesso_paciente_requerido
 def criar_chamado():
@@ -173,6 +246,25 @@ def criar_chamado():
         if not servico:
             return jsonify({"erro": "Não foi possível encaminhar esta solicitação."}), 400
 
+        # O andar/leito e a origem ("enfermagem") já vão como campos próprios
+        # para `criar_chamado_hotelaria` — não precisam ser repetidos dentro
+        # do texto da descrição, que fica só com a solicitação em si.
+        # Já existe um pedido de Hotelaria em andamento neste leito: não abre
+        # um segundo — devolve o que já está aberto (o cartão Hotelaria fica
+        # cinza na tela inicial enquanto isso).
+        ativo_hotelaria = _chamado_hotelaria_ativo_no_leito(andar, leito)
+        if ativo_hotelaria is not None:
+            return jsonify({
+                "encaminhado_hotelaria": True,
+                "duplicado": True,
+                "hotelaria_chamado_id": ativo_hotelaria["id"],
+                "leito": leito,
+            }), 200
+
+        pendente = _avaliacoes_pendentes_no_leito(andar, leito)["hotelaria"]
+        if pendente is not None:
+            return _resposta_avaliacao_pendente("hotelaria", pendente)
+
         descricao = subcategoria
         if detalhe:
             descricao += f" — {detalhe}"
@@ -192,6 +284,10 @@ def criar_chamado():
         payload["encaminhado_hotelaria"] = False
         payload["duplicado"] = True
         return jsonify(payload), 200
+
+    pendente = _avaliacoes_pendentes_no_leito(andar, leito)["enfermagem"]
+    if pendente is not None:
+        return _resposta_avaliacao_pendente("enfermagem", pendente)
 
     gravidade = gravidade_da_opcao(categoria, subcategoria)
     texto_agora = para_texto(agora())
