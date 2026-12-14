@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 """Autenticação e autorização da área administrativa da Central de Chamados.
 
-Centraliza a validação de credenciais e o escopo de permissões de sessão
-(andares permitidos e acesso às Configurações). Foi estruturado com uma
-interface única (`autenticar_usuario`) para facilitar a futura integração
-com o banco de dados de autenticação já existente sem precisar alterar
-rotas, APIs ou templates.
+Suporta dois provedores de forma transparente:
+  1. Contas locais (admin e acessos de setor como o 7º andar), quando
+     `AUTH_API_ALLOW_LOCAL_FALLBACK` estiver ativo.
+  2. API Central de Serviços (`POST {AUTH_API_URL}/api/auth/login`), quando
+     `AUTH_API_URL` estiver configurada.
+
+Por padrão, qualquer usuário autenticado pela API Central recebe
+`pode_configurar = False` (sem acesso às Configurações de Enfermagem).
 """
 import hmac
 from functools import wraps
@@ -16,6 +19,7 @@ from flask import (
 )
 
 from andares import ANDARES
+from auth_api import api_configurada, autenticar_via_api
 from enfermagem.acesso import acesso_atual, tinha_acesso
 
 
@@ -23,21 +27,7 @@ def _comparar_seguro(a, b):
     return hmac.compare_digest(str(a or ""), str(b or ""))
 
 
-def autenticar_usuario(usuario, senha):
-    """Valida credenciais e retorna o perfil de permissões do usuário, ou None.
-
-    Estrutura retornada:
-        {
-            "usuario": str,
-            "andares_permitidos": list[str] | None,  # None = todos os andares
-            "pode_configurar": bool,
-        }
-    """
-    usuario_limpo = (usuario or "").strip()
-    senha_limpa = (senha or "").strip()
-    if not usuario_limpo or not senha_limpa:
-        return None
-
+def _autenticar_local(usuario_limpo, senha_limpa):
     admin_usuario = current_app.config["ENFERMAGEM_USUARIO_TESTE"]
     admin_senha = current_app.config["ENFERMAGEM_SENHA_TESTE"]
     if _comparar_seguro(usuario_limpo, admin_usuario) and _comparar_seguro(senha_limpa, admin_senha):
@@ -45,6 +35,9 @@ def autenticar_usuario(usuario, senha):
             "usuario": admin_usuario,
             "andares_permitidos": None,
             "pode_configurar": True,
+            "origem": "local",
+            "roles": [],
+            "permissions": [],
         }
 
     for conta in current_app.config.get("ENFERMAGEM_USUARIOS_SETOR", []):
@@ -57,23 +50,82 @@ def autenticar_usuario(usuario, senha):
                 "usuario": conta["usuario"],
                 "andares_permitidos": list(andares) if andares is not None else None,
                 "pode_configurar": bool(conta.get("pode_configurar", False)),
+                "origem": "local",
+                "roles": [],
+                "permissions": [],
             }
 
     return None
 
 
+def autenticar_usuario_com_motivo(usuario, senha):
+    """Valida credenciais (contas locais e/ou API Central) e retorna
+    `(perfil, mensagem_erro)`.
+
+    Estrutura do perfil:
+        {
+            "usuario": str,
+            "andares_permitidos": list[str] | None,  # None = todos os andares
+            "pode_configurar": bool,
+            "origem": "local" | "api_central",
+            "roles": list[str],
+            "permissions": list[str],
+        }
+    """
+    usuario_limpo = (usuario or "").strip()
+    senha_limpa = (senha or "").strip()
+    if not usuario_limpo or not senha_limpa:
+        return None, "Usuário ou senha inválidos."
+
+    if current_app.config.get("AUTH_API_ALLOW_LOCAL_FALLBACK", True):
+        perfil_local = _autenticar_local(usuario_limpo, senha_limpa)
+        if perfil_local is not None:
+            return perfil_local, None
+
+    if api_configurada():
+        resultado = autenticar_via_api(usuario_limpo, senha_limpa)
+        if resultado.ok and resultado.dados:
+            return {
+                "usuario": resultado.dados["usuario"],
+                "andares_permitidos": None,
+                "pode_configurar": False,
+                "origem": "api_central",
+                "api_user_id": resultado.dados.get("id"),
+                "roles": resultado.dados.get("roles", []),
+                "permissions": resultado.dados.get("permissions", []),
+            }, None
+        return None, resultado.erro or "Usuário ou senha inválidos."
+
+    return None, "Usuário ou senha inválidos."
+
+
+def autenticar_usuario(usuario, senha):
+    perfil, _erro = autenticar_usuario_com_motivo(usuario, senha)
+    return perfil
+
+
 def registrar_sessao_enfermagem(perfil):
+    # O token Sanctum (quando vindo da API Central) nunca é gravado na sessão
+    # Flask (cookie assinado no navegador).
     session["enfermagem_logado"] = True
     session["enfermagem_usuario"] = perfil["usuario"]
     session["enfermagem_andares_permitidos"] = perfil["andares_permitidos"]
     session["enfermagem_pode_configurar"] = bool(perfil["pode_configurar"])
+    session["enfermagem_auth_origem"] = perfil.get("origem", "local")
+    session["enfermagem_roles"] = list(perfil.get("roles") or [])
+    session["enfermagem_permissions"] = list(perfil.get("permissions") or [])
 
 
 def limpar_sessao_enfermagem():
+    # Intencionalmente NÃO chama POST /api/auth/logout da API Central, pois
+    # aquele endpoint revoga todos os tokens do usuário em outros aplicativos.
     session.pop("enfermagem_logado", None)
     session.pop("enfermagem_usuario", None)
     session.pop("enfermagem_andares_permitidos", None)
     session.pop("enfermagem_pode_configurar", None)
+    session.pop("enfermagem_auth_origem", None)
+    session.pop("enfermagem_roles", None)
+    session.pop("enfermagem_permissions", None)
 
 
 def andares_permitidos_sessao():
@@ -104,7 +156,7 @@ def pode_configurar_sessao():
     """Retorna True se o usuário logado pode acessar Configurações de Enfermagem."""
     if not session.get("enfermagem_logado"):
         return False
-    return bool(session.get("enfermagem_pode_configurar", True))
+    return bool(session.get("enfermagem_pode_configurar", False))
 
 
 def login_requerido(f):

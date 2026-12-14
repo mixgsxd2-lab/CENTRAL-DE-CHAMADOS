@@ -12,7 +12,7 @@ from andares import andar_label, leito_valido as _leito_valido_andares
 from enfermagem.acesso import conceder_acesso, obter_token, token_valido
 from enfermagem.auth import (
     acesso_paciente_requerido, andares_permitidos_sessao, andares_visiveis_sessao,
-    autenticar_usuario, limpar_sessao_enfermagem, login_requerido,
+    autenticar_usuario_com_motivo, limpar_sessao_enfermagem, login_requerido,
     permissao_configuracoes_requerida, pode_configurar_sessao,
     registrar_sessao_enfermagem,
 )
@@ -148,14 +148,14 @@ def login():
 
         usuario = request.form.get("usuario", "").strip()
         senha = request.form.get("senha", "").strip()
-        perfil = autenticar_usuario(usuario, senha)
+        perfil, erro = autenticar_usuario_com_motivo(usuario, senha)
         if perfil is not None:
             registrar_sessao_enfermagem(perfil)
             proximo = request.args.get("proximo") or url_for("enfermagem_pages.central")
             if not perfil["pode_configurar"] and proximo.startswith("/enfermagem/configuracoes"):
                 proximo = url_for("enfermagem_pages.central")
             return redirect(proximo)
-        flash("Usuário ou senha inválidos.")
+        flash(erro or "Usuário ou senha inválidos.")
     return render_template("enfermagem/login.html")
 
 

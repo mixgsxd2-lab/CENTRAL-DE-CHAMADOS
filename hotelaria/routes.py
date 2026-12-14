@@ -78,13 +78,17 @@ def _construir_filtros_dashboard(args, ignorar_periodo=False):
 
     return clausulas, params
 
-def login_requerido(f):
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        if not session.get("hotelaria_logado"):
-            return redirect(url_for("hotelaria_pages.login", proximo=request.path))
-        return f(*args, **kwargs)
-    return decorated
+from hotelaria.auth import (
+    autenticar_usuario_com_motivo, limpar_sessao_hotelaria, login_requerido,
+    pode_configurar_sessao, registrar_sessao_hotelaria,
+)
+
+
+@hotelaria_pages.context_processor
+def _injetar_permissoes_hotelaria():
+    return {
+        "hotelaria_pode_configurar": pode_configurar_sessao(),
+    }
 
 
 @hotelaria_pages.route("/login", methods=["GET", "POST"])
@@ -96,22 +100,20 @@ def login():
 
         usuario = request.form.get("usuario", "").strip()
         senha = request.form.get("senha", "").strip()
-        if (
-            usuario == current_app.config["HOTELARIA_USUARIO_TESTE"]
-            and senha == current_app.config["HOTELARIA_SENHA_TESTE"]
-        ):
-            session["hotelaria_logado"] = True
-            session["hotelaria_usuario"] = usuario
+        perfil, erro = autenticar_usuario_com_motivo(usuario, senha)
+        if perfil is not None:
+            registrar_sessao_hotelaria(perfil)
             proximo = request.args.get("proximo") or url_for("hotelaria_pages.central")
+            if not perfil["pode_configurar"] and proximo.startswith("/hotelaria/configuracoes"):
+                proximo = url_for("hotelaria_pages.central")
             return redirect(proximo)
-        flash("Usuário ou senha inválidos.")
+        flash(erro or "Usuário ou senha inválidos.")
     return render_template("hotelaria/login.html")
 
 
 @hotelaria_pages.route("/logout")
 def logout():
-    session.pop("hotelaria_logado", None)
-    session.pop("hotelaria_usuario", None)
+    limpar_sessao_hotelaria()
     return redirect(url_for("portal.inicio"))
 
 @hotelaria_pages.route("/paciente")

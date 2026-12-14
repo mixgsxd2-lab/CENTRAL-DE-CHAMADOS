@@ -41,6 +41,11 @@ services:
       ENFERMAGEM_SENHA: ${ENFERMAGEM_SENHA:-12345}
       ENFERMAGEM_7OANDAR_USUARIO: ${ENFERMAGEM_7OANDAR_USUARIO:-7oandar@hospitalriogrande.com.br}
       ENFERMAGEM_7OANDAR_SENHA: ${ENFERMAGEM_7OANDAR_SENHA:-12345}
+      AUTH_API_URL: ${AUTH_API_URL:-}
+      AUTH_API_DEVICE_NAME: ${AUTH_API_DEVICE_NAME:-central-de-chamados}
+      AUTH_API_TIMEOUT: ${AUTH_API_TIMEOUT:-10}
+      AUTH_API_VERIFY_SSL: ${AUTH_API_VERIFY_SSL:-1}
+      AUTH_API_ALLOW_LOCAL_FALLBACK: ${AUTH_API_ALLOW_LOCAL_FALLBACK:-1}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz',timeout=3)"]
       interval: 30s
