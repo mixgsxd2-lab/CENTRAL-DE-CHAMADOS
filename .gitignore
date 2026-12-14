@@ -10,4 +10,6 @@ __pycache__/
 
 RELATORIO_SEGURANCA_E_STACK.md
 
+*.db
+
 .DS_Store
