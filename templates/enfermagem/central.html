@@ -8,7 +8,7 @@
       <img src="{{ url_for('static', filename='img/hotelaria-logo-icon.png') }}" alt="Hospital Rio Grande" class="selo-admin">
       <div class="titulos-admin">
         <h1>Central de Enfermagem</h1>
-        <span>Hospital Rio Grande</span>
+        <span>Hospital Rio Grande{% if enfermagem_andares_restritos %} · {{ enfermagem_andares_restritos|join(', ') }}{% endif %}</span>
       </div>
     </div>
     {% set pagina_ativa = 'central' %}
@@ -54,7 +54,7 @@
           <label for="filtroBusca">Buscar</label>
           <input type="text" id="filtroBusca" placeholder="Leito, categoria, detalhe...">
         </div>
-        <div class="campo-filtro">
+        <div class="campo-filtro"{% if andares|length <= 1 %} hidden{% endif %}>
           <label for="filtroAndar">Andar</label>
           <select id="filtroAndar">
             <option value="">Todos os andares</option>

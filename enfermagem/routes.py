@@ -8,13 +8,27 @@ from flask import (
 
 from db import get_db
 from ratelimit import permitido as rate_limit_permitido
-from andares import leito_valido as _leito_valido_andares
+from andares import andar_label, leito_valido as _leito_valido_andares
 from enfermagem.acesso import conceder_acesso, obter_token, token_valido
-from enfermagem.auth import acesso_paciente_requerido, login_requerido
-from enfermagem.constants import ANDARES, CATEGORIAS
+from enfermagem.auth import (
+    acesso_paciente_requerido, andares_permitidos_sessao, andares_visiveis_sessao,
+    autenticar_usuario, limpar_sessao_enfermagem, login_requerido,
+    permissao_configuracoes_requerida, pode_configurar_sessao,
+    registrar_sessao_enfermagem,
+)
+from enfermagem.constants import CATEGORIAS
 from enfermagem.leitos import leito_ativo, listar_leitos
 
 pages_bp = Blueprint("enfermagem_pages", __name__, url_prefix="/enfermagem")
+
+
+@pages_bp.context_processor
+def _injetar_permissoes_enfermagem():
+    restritos = andares_permitidos_sessao()
+    return {
+        "enfermagem_pode_configurar": pode_configurar_sessao(),
+        "enfermagem_andares_restritos": [andar_label(a) for a in restritos] if restritos is not None else None,
+    }
 
 
 def url_acesso_paciente(andar=None, leito=None):
@@ -134,13 +148,12 @@ def login():
 
         usuario = request.form.get("usuario", "").strip()
         senha = request.form.get("senha", "").strip()
-        if (
-            usuario == current_app.config["ENFERMAGEM_USUARIO_TESTE"]
-            and senha == current_app.config["ENFERMAGEM_SENHA_TESTE"]
-        ):
-            session["enfermagem_logado"] = True
-            session["enfermagem_usuario"] = usuario
+        perfil = autenticar_usuario(usuario, senha)
+        if perfil is not None:
+            registrar_sessao_enfermagem(perfil)
             proximo = request.args.get("proximo") or url_for("enfermagem_pages.central")
+            if not perfil["pode_configurar"] and proximo.startswith("/enfermagem/configuracoes"):
+                proximo = url_for("enfermagem_pages.central")
             return redirect(proximo)
         flash("Usuário ou senha inválidos.")
     return render_template("enfermagem/login.html")
@@ -148,8 +161,7 @@ def login():
 
 @pages_bp.route("/logout")
 def logout():
-    session.pop("enfermagem_logado", None)
-    session.pop("enfermagem_usuario", None)
+    limpar_sessao_enfermagem()
     return redirect(url_for("portal.inicio"))
 
 
@@ -158,7 +170,7 @@ def logout():
 def dashboard():
     return render_template(
         "enfermagem/dashboard.html",
-        andares=list(ANDARES.keys()),
+        andares=andares_visiveis_sessao(),
         categorias=list(CATEGORIAS.keys()),
     )
 
@@ -179,7 +191,7 @@ def dashboard_relatorio():
 def central():
     return render_template(
         "enfermagem/central.html",
-        andares=list(ANDARES.keys()),
+        andares=andares_visiveis_sessao(),
         categorias=list(CATEGORIAS.keys()),
     )
 
@@ -189,13 +201,13 @@ def central():
 def historico():
     return render_template(
         "enfermagem/historico.html",
-        andares=list(ANDARES.keys()),
+        andares=andares_visiveis_sessao(),
         categorias=list(CATEGORIAS.keys()),
     )
 
 
 @pages_bp.route("/configuracoes")
-@login_requerido
+@permissao_configuracoes_requerida
 def configuracoes():
     return render_template(
         "enfermagem/configuracoes.html",
@@ -205,7 +217,7 @@ def configuracoes():
 
 
 @pages_bp.route("/configuracoes/qrcode.svg")
-@login_requerido
+@permissao_configuracoes_requerida
 def qrcode_acesso_paciente():
     """QR Code (SVG) do link atual — para a equipe imprimir e afixar no
     leito/quarto. Gerado na hora a cada acesso (nunca salvo em disco); o

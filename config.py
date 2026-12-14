@@ -37,3 +37,14 @@ class Config:
 
     ENFERMAGEM_USUARIO_TESTE = os.environ.get("ENFERMAGEM_USUARIO", "enfermagem")
     ENFERMAGEM_SENHA_TESTE = os.environ.get("ENFERMAGEM_SENHA", "12345")
+
+    # Acessos iniciais por andar (camada transitória até a integração com o
+    # banco de dados de autenticação já existente).
+    ENFERMAGEM_USUARIOS_SETOR = [
+        {
+            "usuario": os.environ.get("ENFERMAGEM_7OANDAR_USUARIO", "7oandar@hospitalriogrande.com.br"),
+            "senha": os.environ.get("ENFERMAGEM_7OANDAR_SENHA", "Hrg@12345"),
+            "andares_permitidos": ["7º ANDAR — LEITOS"],
+            "pode_configurar": False,
+        },
+    ]
