@@ -17,7 +17,11 @@ def _carregar_dotenv():
                 continue
             chave, valor = linha.split("=", 1)
             chave = chave.strip()
-            valor = valor.strip().strip('"').strip("'")
+            valor = valor.strip()
+            if valor and valor[0] in ('"', "'") and valor[-1] == valor[0]:
+                valor = valor[1:-1]
+            elif " #" in valor:
+                valor = valor.split(" #", 1)[0].strip()
             if chave:
                 os.environ.setdefault(chave, valor)
 
