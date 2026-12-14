@@ -67,7 +67,8 @@ CREATE TABLE IF NOT EXISTS hotelaria_chamados (
     finalizado_em VARCHAR(50),
     confirmacao_resolucao VARCHAR(50) NOT NULL DEFAULT 'nao_aplicavel',
     prazo_confirmacao VARCHAR(50),
-    andar VARCHAR(100)
+    andar VARCHAR(100),
+    profissional_responsavel VARCHAR(255)
 );
 CREATE INDEX IF NOT EXISTS idx_hotel_status ON hotelaria_chamados (status);
 CREATE INDEX IF NOT EXISTS idx_hotel_leito ON hotelaria_chamados (leito);
@@ -124,7 +125,10 @@ def close_db(_exc=None):
 
 
 _MIGRACOES_COLUNAS = {
-    "hotelaria_chamados": [("andar", "VARCHAR(100)")],
+    "hotelaria_chamados": [
+        ("andar", "VARCHAR(100)"),
+        ("profissional_responsavel", "VARCHAR(255)"),
+    ],
 }
 
 

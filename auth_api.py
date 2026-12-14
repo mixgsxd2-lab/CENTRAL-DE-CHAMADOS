@@ -183,6 +183,38 @@ def autenticar_via_api(identificador, senha, cfg=None):
     )
 
 
+def formatar_profissional(nome):
+    """Formata o nome do profissional responsável para equipe e paciente.
+
+    Para o paciente, adota o critério Primeiro nome + inicial do sobrenome
+    (ex.: "Maria Clara Silva" -> "Maria S."), preservando acolhimento e
+    privacidade do colaborador.
+    """
+    nome_limpo = (nome or "").strip()
+    if not nome_limpo:
+        return {"nome": None, "paciente": None, "iniciais": None}
+
+    base = nome_limpo.split("@", 1)[0] if "@" in nome_limpo else nome_limpo
+    palavras = [p for p in base.replace(".", " ").replace("_", " ").split() if p]
+    if len(palavras) >= 2:
+        primeiro = palavras[0]
+        inicial_sobrenome = palavras[-1][0].upper()
+        paciente = f"{primeiro} {inicial_sobrenome}."
+        iniciais = (primeiro[0] + inicial_sobrenome).upper()
+    elif palavras:
+        paciente = palavras[0]
+        iniciais = palavras[0][:2].upper()
+    else:
+        paciente = nome_limpo
+        iniciais = "EQ"
+
+    return {
+        "nome": nome_limpo,
+        "paciente": paciente,
+        "iniciais": iniciais,
+    }
+
+
 def resumo_usuario_header(nome, origem="local", pode_configurar=False, andares_restritos=None):
     """Monta dados padronizados para o identificador de usuário no Header."""
     nome_limpo = (nome or "").strip() or "Usuário"

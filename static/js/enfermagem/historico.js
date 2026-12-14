@@ -112,6 +112,7 @@
         <div class="categoria-cartao-admin">${escapeHtml(c.categoria)} — ${escapeHtml(c.subcategoria)}</div>
         <div class="rodape-cartao-admin">
           <span class="selo-status selo-status-${c.status}">${escapeHtml(c.status_label)}</span>
+          ${HRG.chipResponsavelHtml(c)}
           <span>${c.criado_em}</span>
           ${c.tempo_atendimento_min != null ? `<span>${formatarMinutos(c.tempo_atendimento_min)} de atendimento</span>` : ""}
         </div>
@@ -132,14 +133,19 @@
         <button class="fechar-modal" id="botaoFecharModal" aria-label="Fechar">✕</button>
       </div>
       <span class="etiqueta-somente-leitura">🔒 Histórico — somente leitura</span>
+      ${HRG.blocoResponsavelModalHtml(c, "Enfermagem")}
+      ${HRG.linhaDoTempoModalHtml({
+        criadoEm: c.criado_em,
+        assumidoEm: c.inicio_atendimento,
+        finalizadoEm: c.finalizado_em,
+        responsavel: c.profissional_responsavel,
+        status: c.status,
+      })}
       <div class="bloco-info-admin">
         <div><b>Identificação:</b> #${c.id}</div>
         <div><b>Solicitação:</b> ${escapeHtml(c.categoria)} — ${escapeHtml(c.subcategoria)}</div>
         ${c.detalhe ? `<div><b>Detalhe:</b> ${escapeHtml(c.detalhe)}</div>` : ""}
         <div><b>Status:</b> ${escapeHtml(c.status_label)}</div>
-        <div><b>Aberto em:</b> ${c.criado_em}</div>
-        ${c.inicio_atendimento ? `<div><b>Assumido em:</b> ${c.inicio_atendimento}</div>` : "<div>—</div>"}
-        ${c.finalizado_em ? `<div><b>Finalizado em:</b> ${c.finalizado_em}</div>` : ""}
         <div><b>Tempo de espera:</b> ${formatarMinutos(c.tempo_espera_min)}</div>
         ${c.tempo_atendimento_min != null ? `<div><b>Tempo de atendimento:</b> ${formatarMinutos(c.tempo_atendimento_min)}</div>` : ""}
         <div><b>Avaliação do paciente:</b> ${c.avaliacao != null ? `${"★".repeat(c.avaliacao)}${"☆".repeat(5 - c.avaliacao)}` : "Não avaliado"}</div>

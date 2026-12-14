@@ -308,6 +308,103 @@ window.HRG = (function () {
     inicializarMenuUsuario();
   }
 
+  // ------------------------------------------------------------------
+  // Componentes visuais compartilhados: profissional responsável + linha do tempo
+  // ------------------------------------------------------------------
+  function cartaoProfissionalPacienteHtml(c, opcoes) {
+    if (!c || !c.profissional_paciente) return "";
+    const cfg = opcoes || {};
+    const equipe = cfg.equipe || "Equipe";
+    const objeto = cfg.objeto || "atendimento";
+    const horaInicio = cfg.horaInicio || "";
+    const finalizado = c.status === "finalizado";
+    const iniciais = escapeHtml(c.profissional_iniciais || "EQ");
+    const nome = escapeHtml(c.profissional_paciente);
+
+    if (finalizado) {
+      return `
+        <div class="cartao-profissional-paciente concluido">
+          <span class="prof-avatar">${iniciais}</span>
+          <div class="prof-texto">
+            <strong>Atendimento realizado por ${nome}</strong>
+            <span>${escapeHtml(equipe)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const desdeTexto = horaInicio ? ` · desde às ${escapeHtml(horaInicio)}` : "";
+    return `
+      <div class="cartao-profissional-paciente ativo">
+        <span class="prof-avatar">${iniciais}</span>
+        <div class="prof-texto">
+          <div class="prof-badge-ativo"><span class="prof-pulso"></span> Em atendimento</div>
+          <strong>${nome} assumiu o seu ${escapeHtml(objeto)}</strong>
+          <span>${escapeHtml(equipe)}${desdeTexto}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function chipResponsavelHtml(c) {
+    if (!c || !c.profissional_responsavel) return "";
+    const iniciais = escapeHtml(c.profissional_iniciais || "EQ");
+    const nome = escapeHtml(c.profissional_responsavel);
+    return `<span class="chip-responsavel" title="Responsável: ${nome}"><span class="chip-responsavel-avatar">${iniciais}</span><span class="chip-responsavel-nome">${nome}</span></span>`;
+  }
+
+  function blocoResponsavelModalHtml(c, area) {
+    if (!c || !c.profissional_responsavel) return "";
+    const iniciais = escapeHtml(c.profissional_iniciais || "EQ");
+    const nome = escapeHtml(c.profissional_responsavel);
+    return `
+      <div class="bloco-responsavel-modal">
+        <span class="prof-avatar prof-avatar-sm">${iniciais}</span>
+        <div class="bloco-responsavel-meta">
+          <span class="bloco-responsavel-rotulo">Responsável pelo atendimento</span>
+          <strong>${nome}</strong>
+        </div>
+        ${area ? `<span class="bloco-responsavel-area">${escapeHtml(area)}</span>` : ""}
+      </div>
+    `;
+  }
+
+  function linhaDoTempoModalHtml(dados) {
+    const aberto = dados.criadoEm || "—";
+    const assumido = dados.assumidoEm || null;
+    const finalizado = dados.finalizadoEm || null;
+    const responsavel = dados.responsavel ? ` · ${escapeHtml(dados.responsavel)}` : "";
+
+    const estadoAssumido = finalizado ? "concluido" : (assumido ? "ativo" : "pendente");
+    const estadoFinalizado = finalizado ? "concluido" : "pendente";
+
+    return `
+      <div class="mini-timeline" aria-label="Linha do tempo do chamado">
+        <div class="tl-passo concluido">
+          <span class="tl-ponto"></span>
+          <div class="tl-corpo">
+            <span class="tl-titulo">Aberto</span>
+            <span class="tl-hora">${escapeHtml(aberto)}</span>
+          </div>
+        </div>
+        <div class="tl-passo ${estadoAssumido}">
+          <span class="tl-ponto"></span>
+          <div class="tl-corpo">
+            <span class="tl-titulo">Assumido${assumido ? responsavel : ""}</span>
+            <span class="tl-hora">${assumido ? escapeHtml(assumido) : "Aguardando equipe"}</span>
+          </div>
+        </div>
+        <div class="tl-passo ${estadoFinalizado}">
+          <span class="tl-ponto"></span>
+          <div class="tl-corpo">
+            <span class="tl-titulo">Finalizado</span>
+            <span class="tl-hora">${finalizado ? escapeHtml(finalizado) : "Em aberto"}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   return {
     escapeHtml,
     formatarMinutos,
@@ -321,5 +418,9 @@ window.HRG = (function () {
     comBotaoTravado,
     tocarAlertaNovoChamado,
     criarDetectorDeNovosChamados,
+    cartaoProfissionalPacienteHtml,
+    chipResponsavelHtml,
+    blocoResponsavelModalHtml,
+    linhaDoTempoModalHtml,
   };
 })();

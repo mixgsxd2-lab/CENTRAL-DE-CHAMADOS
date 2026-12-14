@@ -113,6 +113,7 @@
         <div class="categoria-cartao-admin">${escapeHtml(c.descricao_exibicao || c.descricao)}</div>
         <div class="rodape-cartao-admin">
           <span class="selo-status selo-status-finalizado">Finalizado</span>
+          ${HRG.chipResponsavelHtml(c)}
           <span>${c.criado_em}</span>
           ${c.tempo_atendimento_min != null ? `<span>${HRG.formatarMinutos(c.tempo_atendimento_min)} de atendimento</span>` : ""}
         </div>
@@ -157,12 +158,19 @@
 
       <span class="etiqueta-somente-leitura">🔒 Chamado finalizado · somente leitura</span>
 
+      ${HRG.blocoResponsavelModalHtml(c, "Hotelaria")}
+      ${HRG.linhaDoTempoModalHtml({
+        criadoEm: c.criado_em,
+        assumidoEm: c.iniciado_em,
+        finalizadoEm: c.finalizado_em,
+        responsavel: c.profissional_responsavel,
+        status: c.status,
+      })}
+
       <div class="bloco-info-modal">
         <div><b>Identificação:</b> #${c.id}</div>
         <div><b>Local:</b> ${c.andar ? escapeHtml(c.andar) + " · " : ""}Leito ${escapeHtml(c.leito)}</div>
         <div><b>Descrição:</b> ${escapeHtml(c.descricao_exibicao || c.descricao)}</div>
-        <div><b>Aberto em:</b> ${c.criado_em || "—"}</div>
-        <div><b>Finalizado em:</b> ${c.finalizado_em || "—"}</div>
         <div><b>Tempo total de atendimento:</b> ${c.tempo_atendimento_min != null ? `${c.tempo_atendimento_min} min` : "—"}</div>
         <div><b>Confirmação do paciente:</b> ${confirmacaoTexto}</div>
       </div>

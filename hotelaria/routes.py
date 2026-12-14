@@ -423,11 +423,12 @@ def api_listar_chamados():
 def api_assumir_chamado(chamado_id):
     row = _buscar_chamado_ou_404(chamado_id)
     if row["status"] == STATUS_PENDENTE:
+        profissional = session.get("hotelaria_usuario") or "Equipe de Hotelaria"
         db = get_db()
         with db.cursor() as cursor:
             cursor.execute(
-                "UPDATE hotelaria_chamados SET status = %s, iniciado_em = %s WHERE id = %s",
-                (STATUS_ANDAMENTO, para_texto(agora()), chamado_id)
+                "UPDATE hotelaria_chamados SET status = %s, iniciado_em = %s, profissional_responsavel = %s WHERE id = %s",
+                (STATUS_ANDAMENTO, para_texto(agora()), profissional, chamado_id)
             )
         db.commit()
     return jsonify(_chamado_completo_dict(chamado_id))
@@ -459,6 +460,9 @@ def api_alterar_status(chamado_id):
     if novo_status == STATUS_ANDAMENTO and not row["iniciado_em"]:
         campos.append("iniciado_em = %s")
         valores.append(para_texto(agora()))
+    if novo_status == STATUS_ANDAMENTO and not row.get("profissional_responsavel"):
+        campos.append("profissional_responsavel = %s")
+        valores.append(session.get("hotelaria_usuario") or "Equipe de Hotelaria")
     if novo_status == STATUS_FINALIZADO:
         campos.append("finalizado_em = %s")
         valores.append(para_texto(agora()))

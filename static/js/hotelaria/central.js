@@ -114,6 +114,7 @@
         <div class="categoria-cartao-admin">${escapeHtml(c.descricao_exibicao || c.descricao)}</div>
         <div class="rodape-cartao-admin">
           <span class="selo-status selo-status-${c.status}">${escapeHtml(rotuloStatus(c.status))}</span>
+          ${HRG.chipResponsavelHtml(c)}
           ${seloTempoEspera(c)}
         </div>
       </button>
@@ -166,7 +167,7 @@
       modalChamado.innerHTML = `<p style="text-align:center; padding:40px;">Não foi possível carregar este chamado.</p>`;
       return;
     }
-    ultimoSnapshotModal = `${c.status}|${c.confirmacao_resolucao}|${c.tem_avaliacao}|${c.acima_do_tempo_esperado}`;
+    ultimoSnapshotModal = `${c.status}|${c.confirmacao_resolucao}|${c.tem_avaliacao}|${c.acima_do_tempo_esperado}|${c.profissional_responsavel || ""}`;
 
     const confirmacaoTexto = {
       pendente: "Aguardando confirmação do paciente",
@@ -195,13 +196,19 @@
         <button class="fechar-modal" id="botaoFecharModal" aria-label="Fechar">${ICONE_FECHAR}</button>
       </div>
 
+      ${HRG.blocoResponsavelModalHtml(c, "Hotelaria")}
+      ${HRG.linhaDoTempoModalHtml({
+        criadoEm: c.criado_em,
+        assumidoEm: c.iniciado_em,
+        finalizadoEm: c.finalizado_em,
+        responsavel: c.profissional_responsavel,
+        status: c.status,
+      })}
+
       <div class="bloco-info-modal">
         <div><b>Local:</b> ${c.andar ? escapeHtml(c.andar) + " · " : ""}Leito ${escapeHtml(c.leito)}</div>
         <div><b>Status:</b> ${rotuloStatus(c.status)}</div>
         <div><b>Descrição:</b> ${escapeHtml(c.descricao_exibicao || c.descricao)}</div>
-        <div><b>Aberto em:</b> ${c.criado_em}</div>
-        ${c.iniciado_em ? `<div><b>Assumido em:</b> ${c.iniciado_em}</div>` : ""}
-        ${c.finalizado_em ? `<div><b>Finalizado em:</b> ${c.finalizado_em}</div>` : ""}
         <div><b>Tempo de espera:</b> ${seloTempoEspera(c)}</div>
         ${c.status === "finalizado" ? `<div><b>Confirmação:</b> ${confirmacaoTexto}</div>` : ""}
       </div>

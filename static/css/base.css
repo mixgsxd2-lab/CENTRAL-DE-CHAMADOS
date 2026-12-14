@@ -1470,6 +1470,268 @@ svg {
   }
 }
 
+/* ==========================================================================
+   Identificação do profissional responsável + mini linha do tempo
+   ========================================================================== */
+.prof-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--primaria) 0%, #3b82f6 100%);
+  color: var(--branco);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.prof-avatar-sm {
+  width: 36px;
+  height: 36px;
+  font-size: 0.78rem;
+}
+
+/* Cartão humanizado na tela do paciente */
+.cartao-profissional-paciente {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 13px 15px;
+  border-radius: 14px;
+  margin: 14px 0;
+  border: 1px solid var(--borda);
+  background: #f8fafc;
+}
+
+.cartao-profissional-paciente.ativo {
+  background: linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%);
+  border-color: #bfdbfe;
+}
+
+.cartao-profissional-paciente.concluido {
+  background: #f8fafc;
+  border-color: var(--borda);
+}
+
+.prof-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.prof-texto strong {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--texto);
+  line-height: 1.25;
+}
+
+.prof-texto span {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+.prof-badge-ativo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--primaria);
+  margin-bottom: 1px;
+}
+
+.prof-pulso {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22);
+  display: inline-block;
+}
+
+/* Chip de responsável nos cartões da Central e Histórico */
+.chip-responsavel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 3px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  color: var(--texto);
+  font-size: 0.76rem;
+  font-weight: 600;
+  max-width: 190px;
+}
+
+.chip-responsavel-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--primaria);
+  color: var(--branco);
+  font-size: 0.62rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.chip-responsavel-nome {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bloco de destaque do responsável no modal */
+.bloco-responsavel-modal {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  border: 1px solid #dbeafe;
+  margin-bottom: 12px;
+}
+
+.bloco-responsavel-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.bloco-responsavel-rotulo {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--texto-suave);
+}
+
+.bloco-responsavel-meta strong {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--texto);
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.bloco-responsavel-area {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--branco);
+  border: 1px solid #dbeafe;
+  color: var(--primaria);
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* Mini linha do tempo visual no modal */
+.mini-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid var(--borda);
+  margin-bottom: 12px;
+}
+
+.tl-passo {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding-bottom: 12px;
+}
+
+.tl-passo:last-child {
+  padding-bottom: 0;
+}
+
+.tl-passo:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 15px;
+  bottom: 0;
+  width: 2px;
+  background: #e2e8f0;
+}
+
+.tl-passo.concluido:not(:last-child)::before {
+  background: #93c5fd;
+}
+
+.tl-ponto {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  margin-top: 3px;
+  flex-shrink: 0;
+  background: #cbd5e1;
+  border: 2px solid var(--branco);
+  box-shadow: 0 0 0 1px #cbd5e1;
+  position: relative;
+  z-index: 1;
+}
+
+.tl-passo.concluido .tl-ponto {
+  background: var(--primaria);
+  box-shadow: 0 0 0 1px var(--primaria);
+}
+
+.tl-passo.ativo .tl-ponto {
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22);
+}
+
+.tl-passo.pendente .tl-ponto {
+  background: var(--branco);
+  border: 2px dashed #cbd5e1;
+  box-shadow: none;
+}
+
+.tl-corpo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.tl-titulo {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.tl-passo.pendente .tl-titulo {
+  color: var(--texto-suave);
+  font-weight: 600;
+}
+
+.tl-hora {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
 .pagina-admin,
 .pagina {
   max-width: 1200px;
