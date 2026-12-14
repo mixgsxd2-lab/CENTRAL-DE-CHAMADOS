@@ -35,10 +35,12 @@ services:
       SECRET_KEY: ${SECRET_KEY:-troque-esta-chave-local}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-0}   # use "1" apenas atrás de HTTPS
       DADOS_DEMO: ${DADOS_DEMO:-1}
-      HOTELARIA_USUARIO: ${HOTELARIA_USUARIO:-admin}
+      HOTELARIA_USUARIO: ${HOTELARIA_USUARIO:-Admin}
       HOTELARIA_SENHA: ${HOTELARIA_SENHA:-12345}
-      ENFERMAGEM_USUARIO: ${ENFERMAGEM_USUARIO:-enfermagem}
+      ENFERMAGEM_USUARIO: ${ENFERMAGEM_USUARIO:-Enfermagem}
       ENFERMAGEM_SENHA: ${ENFERMAGEM_SENHA:-12345}
+      ENFERMAGEM_7OANDAR_USUARIO: ${ENFERMAGEM_7OANDAR_USUARIO:-7oandar@hospitalriogrande.com.br}
+      ENFERMAGEM_7OANDAR_SENHA: ${ENFERMAGEM_7OANDAR_SENHA:-12345}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz',timeout=3)"]
       interval: 30s

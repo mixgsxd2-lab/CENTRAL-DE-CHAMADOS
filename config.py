@@ -4,6 +4,27 @@ import os
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
 
+def _carregar_dotenv():
+    """Carrega variáveis do arquivo .env local (se existir) sem sobrescrever
+    variáveis já definidas no ambiente (Docker/K8s/shell têm prioridade)."""
+    caminho = os.path.join(BASE_DIR, ".env")
+    if not os.path.isfile(caminho):
+        return
+    with open(caminho, encoding="utf-8") as arq:
+        for linha in arq:
+            linha = linha.strip()
+            if not linha or linha.startswith("#") or "=" not in linha:
+                continue
+            chave, valor = linha.split("=", 1)
+            chave = chave.strip()
+            valor = valor.strip().strip('"').strip("'")
+            if chave:
+                os.environ.setdefault(chave, valor)
+
+
+_carregar_dotenv()
+
+
 def _env_bool(nome, padrao=False):
     valor = os.environ.get(nome)
     if valor is None:
@@ -32,10 +53,10 @@ class Config:
 
     DADOS_DEMO = _env_bool("DADOS_DEMO", False)
 
-    HOTELARIA_USUARIO_TESTE = os.environ.get("HOTELARIA_USUARIO", "admin")
+    HOTELARIA_USUARIO_TESTE = os.environ.get("HOTELARIA_USUARIO", "Admin")
     HOTELARIA_SENHA_TESTE = os.environ.get("HOTELARIA_SENHA", "12345")
 
-    ENFERMAGEM_USUARIO_TESTE = os.environ.get("ENFERMAGEM_USUARIO", "enfermagem")
+    ENFERMAGEM_USUARIO_TESTE = os.environ.get("ENFERMAGEM_USUARIO", "Enfermagem")
     ENFERMAGEM_SENHA_TESTE = os.environ.get("ENFERMAGEM_SENHA", "12345")
 
     # Acessos iniciais por andar (camada transitória até a integração com o
@@ -43,7 +64,7 @@ class Config:
     ENFERMAGEM_USUARIOS_SETOR = [
         {
             "usuario": os.environ.get("ENFERMAGEM_7OANDAR_USUARIO", "7oandar@hospitalriogrande.com.br"),
-            "senha": os.environ.get("ENFERMAGEM_7OANDAR_SENHA", "Hrg@12345"),
+            "senha": os.environ.get("ENFERMAGEM_7OANDAR_SENHA", "12345"),
             "andares_permitidos": ["7º ANDAR — LEITOS"],
             "pode_configurar": False,
         },

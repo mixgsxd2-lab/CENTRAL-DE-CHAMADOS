@@ -34,10 +34,10 @@ services:
       - key: PGPASSWORD
         sync: false
       - key: HOTELARIA_USUARIO
-        value: admin
+        value: Admin
       - key: HOTELARIA_SENHA
         generateValue: true
       - key: ENFERMAGEM_USUARIO
-        value: enfermagem
+        value: Enfermagem
       - key: ENFERMAGEM_SENHA
         generateValue: true
