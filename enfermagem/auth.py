@@ -105,15 +105,15 @@ def autenticar_usuario(usuario, senha):
 
 
 def registrar_sessao_enfermagem(perfil):
-    # O token Sanctum (quando vindo da API Central) nunca é gravado na sessão
-    # Flask (cookie assinado no navegador).
+    # O token Sanctum e a lista completa de `permissions` da API nunca são
+    # gravados na sessão Flask (cookie assinado no navegador, limite de 4 KB).
     session["enfermagem_logado"] = True
     session["enfermagem_usuario"] = perfil["usuario"]
     session["enfermagem_andares_permitidos"] = perfil["andares_permitidos"]
     session["enfermagem_pode_configurar"] = bool(perfil["pode_configurar"])
     session["enfermagem_auth_origem"] = perfil.get("origem", "local")
-    session["enfermagem_roles"] = list(perfil.get("roles") or [])
-    session["enfermagem_permissions"] = list(perfil.get("permissions") or [])
+    session.pop("enfermagem_roles", None)
+    session.pop("enfermagem_permissions", None)
 
 
 def limpar_sessao_enfermagem():

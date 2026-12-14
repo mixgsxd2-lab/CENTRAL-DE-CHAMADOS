@@ -183,6 +183,26 @@ def autenticar_via_api(identificador, senha, cfg=None):
     )
 
 
+def destino_seguro_pos_login(proximo, padrao):
+    """Valida o parâmetro `?proximo=` contra Open Redirect (CWE-601).
+
+    Aceita apenas caminhos relativos internos começando com uma única `/`
+    (rejeita URLs externas como `https://...`, `//evil.com`, barras invertidas
+    ou caracteres de controle).
+    """
+    valor = (proximo or "").strip()
+    if (
+        not valor
+        or not valor.startswith("/")
+        or valor.startswith("//")
+        or "\\" in valor
+        or "\r" in valor
+        or "\n" in valor
+    ):
+        return padrao
+    return valor
+
+
 def formatar_profissional(nome):
     """Formata o nome do profissional responsável para equipe e paciente.
 

@@ -78,7 +78,7 @@ def _construir_filtros_dashboard(args, ignorar_periodo=False):
 
     return clausulas, params
 
-from auth_api import resumo_usuario_header
+from auth_api import destino_seguro_pos_login, resumo_usuario_header
 from hotelaria.auth import (
     autenticar_usuario_com_motivo, limpar_sessao_hotelaria, login_requerido,
     pode_configurar_sessao, registrar_sessao_hotelaria,
@@ -113,9 +113,10 @@ def login():
         perfil, erro = autenticar_usuario_com_motivo(usuario, senha)
         if perfil is not None:
             registrar_sessao_hotelaria(perfil)
-            proximo = request.args.get("proximo") or url_for("hotelaria_pages.central")
+            padrao = url_for("hotelaria_pages.central")
+            proximo = destino_seguro_pos_login(request.args.get("proximo"), padrao)
             if not perfil["pode_configurar"] and proximo.startswith("/hotelaria/configuracoes"):
-                proximo = url_for("hotelaria_pages.central")
+                proximo = padrao
             return redirect(proximo)
         flash(erro or "Usuário ou senha inválidos.")
     return render_template("hotelaria/login.html")
@@ -422,15 +423,21 @@ def api_listar_chamados():
 @login_requerido
 def api_assumir_chamado(chamado_id):
     row = _buscar_chamado_ou_404(chamado_id)
-    if row["status"] == STATUS_PENDENTE:
-        profissional = session.get("hotelaria_usuario") or "Equipe de Hotelaria"
-        db = get_db()
-        with db.cursor() as cursor:
-            cursor.execute(
-                "UPDATE hotelaria_chamados SET status = %s, iniciado_em = %s, profissional_responsavel = %s WHERE id = %s",
-                (STATUS_ANDAMENTO, para_texto(agora()), profissional, chamado_id)
-            )
-        db.commit()
+    if row["status"] != STATUS_PENDENTE:
+        return jsonify({"erro": "Este chamado já foi assumido por outro profissional ou não está mais pendente."}), 409
+
+    profissional = session.get("hotelaria_usuario") or "Equipe de Hotelaria"
+    db = get_db()
+    with db.cursor() as cursor:
+        cursor.execute(
+            "UPDATE hotelaria_chamados SET status = %s, iniciado_em = %s, profissional_responsavel = %s "
+            "WHERE id = %s AND status = %s",
+            (STATUS_ANDAMENTO, para_texto(agora()), profissional, chamado_id, STATUS_PENDENTE),
+        )
+        rowcount = cursor.rowcount
+    db.commit()
+    if rowcount == 0:
+        return jsonify({"erro": "Este chamado já foi assumido por outro profissional."}), 409
     return jsonify(_chamado_completo_dict(chamado_id))
 
 

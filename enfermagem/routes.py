@@ -9,7 +9,7 @@ from flask import (
 from db import get_db
 from ratelimit import permitido as rate_limit_permitido
 from andares import andar_label, leito_valido as _leito_valido_andares
-from auth_api import resumo_usuario_header
+from auth_api import destino_seguro_pos_login, resumo_usuario_header
 from enfermagem.acesso import conceder_acesso, obter_token, token_valido
 from enfermagem.auth import (
     acesso_paciente_requerido, andares_permitidos_sessao, andares_visiveis_sessao,
@@ -163,9 +163,10 @@ def login():
         perfil, erro = autenticar_usuario_com_motivo(usuario, senha)
         if perfil is not None:
             registrar_sessao_enfermagem(perfil)
-            proximo = request.args.get("proximo") or url_for("enfermagem_pages.central")
+            padrao = url_for("enfermagem_pages.central")
+            proximo = destino_seguro_pos_login(request.args.get("proximo"), padrao)
             if not perfil["pode_configurar"] and proximo.startswith("/enfermagem/configuracoes"):
-                proximo = url_for("enfermagem_pages.central")
+                proximo = padrao
             return redirect(proximo)
         flash(erro or "Usuário ou senha inválidos.")
     return render_template("enfermagem/login.html")

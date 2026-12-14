@@ -60,13 +60,14 @@ def autenticar_usuario_com_motivo(usuario, senha):
 
 
 def registrar_sessao_hotelaria(perfil):
-    # O token Sanctum nunca é gravado no cookie de sessão Flask.
+    # O token Sanctum e a lista completa de `permissions` nunca são gravados
+    # no cookie de sessão Flask (limite de 4 KB).
     session["hotelaria_logado"] = True
     session["hotelaria_usuario"] = perfil["usuario"]
     session["hotelaria_pode_configurar"] = bool(perfil["pode_configurar"])
     session["hotelaria_auth_origem"] = perfil.get("origem", "local")
-    session["hotelaria_roles"] = list(perfil.get("roles") or [])
-    session["hotelaria_permissions"] = list(perfil.get("permissions") or [])
+    session.pop("hotelaria_roles", None)
+    session.pop("hotelaria_permissions", None)
 
 
 def limpar_sessao_hotelaria():
