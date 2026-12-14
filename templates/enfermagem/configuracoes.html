@@ -3,17 +3,9 @@
 
 {% block conteudo %}
 <div class="app-admin">
-  <header class="topo-admin">
-    <div class="marca-admin">
-      <img src="{{ url_for('static', filename='img/hotelaria-logo-icon.png') }}" alt="Hospital Rio Grande" class="selo-admin">
-      <div class="titulos-admin">
-        <h1>Configurações</h1>
-        <span>Hospital Rio Grande</span>
-      </div>
-    </div>
-    {% set pagina_ativa = 'configuracoes' %}
-    {% include "enfermagem/_nav_admin.html" %}
-  </header>
+  {% set pagina_ativa = 'configuracoes' %}
+  {% set titulo_header = 'Central de Enfermagem' %}
+  {% include "enfermagem/_header_admin.html" %}
 
   <div class="pagina-admin pagina-configuracoes">
     <section class="cartao-config cartao-qrcode-leito">

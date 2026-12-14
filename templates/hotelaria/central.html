@@ -6,21 +6,9 @@
 </script>
 {% endblock %}
 {% block conteudo %}
-<div class="topo">
-  <div class="marca">
-    <img src="{{ url_for('static', filename='img/hotelaria-logo-icon.png') }}" alt="Hospital Rio Grande" class="selo">
-    <div>
-      Chamador de Hotelaria
-      <span class="subtitulo">Hospital Rio Grande</span>
-    </div>
-  </div>
-  <nav>
-    <a href="{{ url_for('hotelaria_pages.dashboard') }}">Dashboard</a>
-    <a href="{{ url_for('hotelaria_pages.central') }}" class="ativo">Central</a>
-    <a href="{{ url_for('hotelaria_pages.historico') }}">Histórico</a>
-    <a href="{{ url_for('hotelaria_pages.logout') }}" class="botao-sair">Sair</a>
-  </nav>
-</div>
+{% set pagina_ativa = 'central' %}
+{% set titulo_header = 'Central de Hotelaria' %}
+{% include "hotelaria/_header_admin.html" %}
 
 <div class="pagina">
   <div class="grade-stats-central" id="gradeStats">

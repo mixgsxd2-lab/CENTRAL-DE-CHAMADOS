@@ -9,6 +9,7 @@ from flask import (
 from db import get_db
 from ratelimit import permitido as rate_limit_permitido
 from andares import andar_label, leito_valido as _leito_valido_andares
+from auth_api import resumo_usuario_header
 from enfermagem.acesso import conceder_acesso, obter_token, token_valido
 from enfermagem.auth import (
     acesso_paciente_requerido, andares_permitidos_sessao, andares_visiveis_sessao,
@@ -25,9 +26,20 @@ pages_bp = Blueprint("enfermagem_pages", __name__, url_prefix="/enfermagem")
 @pages_bp.context_processor
 def _injetar_permissoes_enfermagem():
     restritos = andares_permitidos_sessao()
+    labels_restritos = [andar_label(a) for a in restritos] if restritos is not None else None
+    pode_configurar = pode_configurar_sessao()
+    usuario_header = None
+    if session.get("enfermagem_logado"):
+        usuario_header = resumo_usuario_header(
+            session.get("enfermagem_usuario"),
+            origem=session.get("enfermagem_auth_origem", "local"),
+            pode_configurar=pode_configurar,
+            andares_restritos=labels_restritos,
+        )
     return {
-        "enfermagem_pode_configurar": pode_configurar_sessao(),
-        "enfermagem_andares_restritos": [andar_label(a) for a in restritos] if restritos is not None else None,
+        "enfermagem_pode_configurar": pode_configurar,
+        "enfermagem_andares_restritos": labels_restritos,
+        "enfermagem_usuario_header": usuario_header,
     }
 
 

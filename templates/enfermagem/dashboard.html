@@ -3,17 +3,9 @@
 
 {% block conteudo %}
 <div class="app-admin">
-  <header class="topo-admin">
-    <div class="marca-admin">
-      <img src="{{ url_for('static', filename='img/hotelaria-logo-icon.png') }}" alt="Hospital Rio Grande" class="selo-admin">
-      <div class="titulos-admin">
-        <h1>Dashboard de Enfermagem</h1>
-        <span>Hospital Rio Grande{% if enfermagem_andares_restritos %} · {{ enfermagem_andares_restritos|join(', ') }}{% endif %}</span>
-      </div>
-    </div>
-    {% set pagina_ativa = 'dashboard' %}
-    {% include "enfermagem/_nav_admin.html" %}
-  </header>
+  {% set pagina_ativa = 'dashboard' %}
+  {% set titulo_header = 'Central de Enfermagem' %}
+  {% include "enfermagem/_header_admin.html" %}
 
   <div class="pagina-admin">
     <div class="barra-filtros barra-filtros-central barra-filtros-dashboard">

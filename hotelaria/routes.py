@@ -78,6 +78,7 @@ def _construir_filtros_dashboard(args, ignorar_periodo=False):
 
     return clausulas, params
 
+from auth_api import resumo_usuario_header
 from hotelaria.auth import (
     autenticar_usuario_com_motivo, limpar_sessao_hotelaria, login_requerido,
     pode_configurar_sessao, registrar_sessao_hotelaria,
@@ -86,8 +87,17 @@ from hotelaria.auth import (
 
 @hotelaria_pages.context_processor
 def _injetar_permissoes_hotelaria():
+    pode_configurar = pode_configurar_sessao()
+    usuario_header = None
+    if session.get("hotelaria_logado"):
+        usuario_header = resumo_usuario_header(
+            session.get("hotelaria_usuario"),
+            origem=session.get("hotelaria_auth_origem", "local"),
+            pode_configurar=pode_configurar,
+        )
     return {
-        "hotelaria_pode_configurar": pode_configurar_sessao(),
+        "hotelaria_pode_configurar": pode_configurar,
+        "hotelaria_usuario_header": usuario_header,
     }
 
 

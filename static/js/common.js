@@ -263,6 +263,51 @@ window.HRG = (function () {
     };
   }
 
+  // ------------------------------------------------------------------
+  // Menu de usuário no Header (dropdown acessível: clique fora / Esc)
+  // ------------------------------------------------------------------
+  function inicializarMenuUsuario() {
+    const menus = document.querySelectorAll("[data-menu-usuario]");
+    if (!menus.length) return;
+
+    function fecharTodos() {
+      menus.forEach((menu) => {
+        const trigger = menu.querySelector(".usuario-trigger");
+        const dropdown = menu.querySelector(".usuario-dropdown");
+        if (trigger) trigger.setAttribute("aria-expanded", "false");
+        if (dropdown) dropdown.hidden = true;
+      });
+    }
+
+    menus.forEach((menu) => {
+      const trigger = menu.querySelector(".usuario-trigger");
+      const dropdown = menu.querySelector(".usuario-dropdown");
+      if (!trigger || !dropdown) return;
+
+      trigger.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const abrir = dropdown.hidden;
+        fecharTodos();
+        dropdown.hidden = !abrir;
+        trigger.setAttribute("aria-expanded", String(abrir));
+      });
+    });
+
+    document.addEventListener("click", (ev) => {
+      if (!ev.target.closest("[data-menu-usuario]")) fecharTodos();
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") fecharTodos();
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", inicializarMenuUsuario);
+  } else {
+    inicializarMenuUsuario();
+  }
+
   return {
     escapeHtml,
     formatarMinutos,

@@ -183,6 +183,43 @@ def autenticar_via_api(identificador, senha, cfg=None):
     )
 
 
+def resumo_usuario_header(nome, origem="local", pode_configurar=False, andares_restritos=None):
+    """Monta dados padronizados para o identificador de usuário no Header."""
+    nome_limpo = (nome or "").strip() or "Usuário"
+    base_nome = nome_limpo.split("@", 1)[0] if "@" in nome_limpo else nome_limpo
+    palavras = [p for p in base_nome.replace(".", " ").replace("_", " ").split() if p]
+
+    if len(palavras) >= 2:
+        iniciais = (palavras[0][0] + palavras[-1][0]).upper()
+        nome_curto = f"{palavras[0]} {palavras[-1]}"
+    elif palavras:
+        iniciais = palavras[0][:2].upper()
+        nome_curto = palavras[0]
+    else:
+        iniciais = "US"
+        nome_curto = nome_limpo
+
+    if len(nome_curto) > 22:
+        nome_curto = nome_curto[:21].rstrip() + "…"
+
+    if andares_restritos:
+        subtitulo = " · ".join(andares_restritos)
+    elif origem == "api_central":
+        subtitulo = "Central de Serviços"
+    elif pode_configurar:
+        subtitulo = "Administrador"
+    else:
+        subtitulo = "Equipe"
+
+    return {
+        "nome": nome_limpo,
+        "nome_curto": nome_curto,
+        "iniciais": iniciais,
+        "subtitulo": subtitulo,
+        "origem": origem,
+    }
+
+
 def consultar_me(token, cfg=None):
     """Consulta GET {AUTH_API_URL}/api/auth/me usando um token Bearer Sanctum."""
     cfg = cfg or current_app.config
