@@ -8,6 +8,7 @@ from flask import (
 
 from db import get_db
 from ratelimit import permitido as rate_limit_permitido
+from realtime import notificar_acesso
 from andares import andar_label, leito_valido as _leito_valido_andares
 from auth_api import destino_seguro_pos_login, resumo_usuario_header
 from enfermagem.acesso import conceder_acesso, obter_token, token_valido
@@ -101,6 +102,7 @@ def paciente_inicio():
         if not leito_ativo(andar, leito):
             return render_template("enfermagem/qr_desativado.html"), 200
         conceder_acesso(andar, leito)
+        notificar_acesso("liberado", andar=andar, leito=leito)
         return _sem_cache(redirect(url_for("enfermagem_pages.paciente_inicio")))
     return _tela_paciente()
 

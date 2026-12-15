@@ -16,6 +16,7 @@ from timeutils import (
 )
 from andares import ANDARES, leito_valido
 from ratelimit import permitido as rate_limit_permitido
+from realtime import notificar_hotelaria, stream_sse
 from hotelaria.models import (
     SERVICOS, META_ESPERA_MIN,
     STATUS_PENDENTE, STATUS_ANDAMENTO, STATUS_FINALIZADO,
@@ -293,6 +294,7 @@ def api_enviar_mensagem(chamado_id):
             (chamado_id, remetente, texto, para_texto(agora()), 1 if remetente == "central" else 0),
         )
     db.commit()
+    notificar_hotelaria("mensagem", chamado_id=chamado_id, andar=row.get("andar"))
     return jsonify(_chamado_completo_dict(chamado_id)), 201
 
 
@@ -312,12 +314,13 @@ def api_confirmar_resolucao(chamado_id):
     with db.cursor() as cursor:
         cursor.execute("UPDATE hotelaria_chamados SET confirmacao_resolucao = %s WHERE id = %s", (novo_valor, chamado_id))
     db.commit()
+    notificar_hotelaria("confirmacao", chamado_id=chamado_id, andar=row.get("andar"))
     return jsonify(_chamado_completo_dict(chamado_id))
 
 
 @hotelaria_api.route("/chamados/<int:chamado_id>/avaliacao", methods=["POST"])
 def api_criar_avaliacao(chamado_id):
-    _buscar_chamado_ou_404(chamado_id)
+    row = _buscar_chamado_ou_404(chamado_id)
     dados = request.get_json(silent=True) or {}
     try:
         estrelas = int(dados.get("estrelas"))
@@ -345,6 +348,7 @@ def api_criar_avaliacao(chamado_id):
     with db.cursor() as cursor:
         cursor.execute("SELECT * FROM hotelaria_avaliacoes WHERE id = %s", (avaliacao_id,))
         nova = cursor.fetchone()
+    notificar_hotelaria("avaliado", chamado_id=chamado_id, andar=row.get("andar"))
     return jsonify(avaliacao_to_dict(nova)), 201
 
 @hotelaria_api.route("/central/resumo", methods=["GET"])
@@ -493,6 +497,7 @@ def api_assumir_chamado(chamado_id):
     db.commit()
     if rowcount == 0:
         return jsonify({"erro": "Este chamado já foi assumido por outro profissional."}), 409
+    notificar_hotelaria("assumido", chamado_id=chamado_id, andar=row.get("andar"))
     return jsonify(_chamado_completo_dict(chamado_id))
 
 
@@ -539,6 +544,7 @@ def api_alterar_status(chamado_id):
     with db.cursor() as cursor:
         cursor.execute(f"UPDATE hotelaria_chamados SET {', '.join(campos)} WHERE id = %s", valores)
     db.commit()
+    notificar_hotelaria("status", chamado_id=chamado_id, andar=row.get("andar"))
     return jsonify(_chamado_completo_dict(chamado_id))
 
 
@@ -552,6 +558,7 @@ def api_marcar_lido(chamado_id):
     with db.cursor() as cursor:
         cursor.execute("UPDATE hotelaria_mensagens SET lida_central = 1 WHERE chamado_id = %s AND remetente = 'paciente' AND lida_central = 0", (chamado_id,))
     db.commit()
+    notificar_hotelaria("lido", chamado_id=chamado_id, andar=row.get("andar"))
     return jsonify(_chamado_completo_dict(chamado_id))
 
 
@@ -687,7 +694,7 @@ def _verificar_confirmacoes_expiradas(app):
             agora_texto = para_texto(agora())
             with conn.cursor() as cursor:
                 cursor.execute(
-                    "SELECT id FROM hotelaria_chamados WHERE status = %s AND confirmacao_resolucao = %s "
+                    "SELECT id, andar FROM hotelaria_chamados WHERE status = %s AND confirmacao_resolucao = %s "
                     "AND prazo_confirmacao IS NOT NULL AND prazo_confirmacao <= %s",
                     (STATUS_FINALIZADO, CONFIRMACAO_PENDENTE, agora_texto)
                 )
@@ -699,10 +706,40 @@ def _verificar_confirmacoes_expiradas(app):
                         [(CONFIRMACAO_EXPIRADA, i) for i in ids],
                     )
                     conn.commit()
+                    for r in linhas:
+                        notificar_hotelaria("confirmacao_expirada", chamado_id=r["id"], andar=r.get("andar"))
         except Exception:
             app.logger.exception("Falha ao verificar confirmações expiradas da Hotelaria")
         finally:
             conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Streams SSE (Server-Sent Events) da Hotelaria
+# ---------------------------------------------------------------------------
+@hotelaria_api.route("/eventos", methods=["GET"])
+@login_requerido
+def eventos_hotelaria():
+    andares_permitidos = andares_permitidos_sessao()
+
+    def filtro(_evento, dados):
+        if andares_permitidos is None:
+            return True
+        andar = dados.get("andar")
+        return andar is None or andar in andares_permitidos
+
+    return stream_sse(["hotelaria"], filtro=filtro)
+
+
+@hotelaria_api.route("/chamados/<int:chamado_id>/eventos", methods=["GET"])
+def eventos_chamado_hotelaria(chamado_id):
+    row = _buscar_chamado_ou_404(chamado_id)
+    if session.get("hotelaria_logado") and not pode_acessar_andar(row.get("andar")):
+        from enfermagem.acesso import acesso_atual
+        acesso = acesso_atual()
+        if acesso is None or (acesso["andar"], acesso["leito"]) != (row.get("andar"), row.get("leito")):
+            return jsonify({"erro": "Sem permissão para acompanhar chamados deste andar."}), 403
+    return stream_sse([f"hotelaria:chamado:{chamado_id}"])
 
 
 def iniciar_tarefa_background(app):

@@ -21,7 +21,7 @@ USER 10001
 
 EXPOSE 8000
 
-# 1 worker + threads: o limitador de login (memória) e a tarefa de segundo
-# plano da Hotelaria dependem de um único processo; o PostgreSQL aceita
-# conexões concorrentes de vários workers, mas isso continua valendo.
-CMD ["sh", "-c", "exec gunicorn app:app --bind 0.0.0.0:${PORT} --workers 1 --threads 4 --timeout 120 --access-logfile -"]
+# 1 worker com gevent: mantém o limitador de login (memória), o barramento SSE
+# e a tarefa de segundo plano da Hotelaria no mesmo processo, suportando
+# centenas de conexões SSE simultâneas sem travar threads.
+CMD ["sh", "-c", "exec gunicorn app:app --bind 0.0.0.0:${PORT} --worker-class gevent --workers 1 --worker-connections 500 --timeout 120 --graceful-timeout 30 --access-logfile -"]

@@ -13,7 +13,7 @@ services:
     # pelo painel, o campo "Root Directory" em Settings também deve ficar vazio.
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: python -m gunicorn app:app --workers 1 --threads 4 --timeout 120
+    startCommand: python -m gunicorn app:app --worker-class gevent --workers 1 --worker-connections 500 --timeout 120
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.6"

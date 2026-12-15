@@ -58,7 +58,10 @@
     }
   }
 
-  polling = HRG.pollWhileVisible(verificar, INTERVALO_MS);
+  polling = HRG.ouvirEventos("/api/enfermagem/acesso/eventos", verificar, {
+    eventos: ["acesso"],
+    fallbackMs: 30000,
+  });
   // Página restaurada do cache de "voltar/avançar" do navegador.
   window.addEventListener("pageshow", (ev) => { if (ev.persisted) verificar(); });
 

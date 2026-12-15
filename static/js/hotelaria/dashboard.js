@@ -112,5 +112,7 @@
     carregar();
   });
 
-  HRG.pollWhileVisible(carregar, 30000);
+  HRG.ouvirEventos("/hotelaria/api/eventos", carregar, {
+    eventos: ["hotelaria"],
+  });
 })();

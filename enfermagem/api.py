@@ -4,6 +4,7 @@ from datetime import datetime
 from flask import Blueprint, abort, g, jsonify, request, session, url_for
 
 from db import get_db
+from realtime import notificar_acesso, notificar_enfermagem, stream_sse
 from timeutils import (
     agora, para_texto, limite_periodo, janela_comparativa_anterior,
     agrupar_por_dia, agrupar_por_hora, duracao_minutos,
@@ -17,6 +18,7 @@ from enfermagem.acesso import (
 from enfermagem.auth import (
     acesso_paciente_requerido, andares_permitidos_sessao, andares_visiveis_sessao,
     login_requerido, permissao_configuracoes_requerida, pode_acessar_andar,
+    pode_configurar_sessao,
 )
 from enfermagem.constants import (
     ANDARES, CATEGORIAS, CATEGORIA_OUTROS,
@@ -320,6 +322,7 @@ def criar_chamado():
     db.commit()
 
     chamado = _buscar_ou_404(chamado_id)
+    notificar_enfermagem("criado", chamado_id=chamado_id, andar=chamado.andar)
     payload = chamado_to_dict(chamado)
     payload["encaminhado_hotelaria"] = False
     return jsonify(payload), 201
@@ -410,6 +413,7 @@ def assumir_chamado(chamado_id):
         return jsonify({"erro": "Este chamado já foi assumido por outro profissional."}), 409
 
     chamado = _buscar_ou_404(chamado_id)
+    notificar_enfermagem("assumido", chamado_id=chamado_id, andar=chamado.andar)
     return jsonify(chamado_to_dict(chamado))
 
 
@@ -437,6 +441,7 @@ def finalizar_chamado(chamado_id):
         return jsonify({"erro": "Não foi possível finalizar o atendimento agora."}), 409
 
     chamado = _buscar_ou_404(chamado_id)
+    notificar_enfermagem("finalizado", chamado_id=chamado_id, andar=chamado.andar)
     return jsonify(chamado_to_dict(chamado))
 
 
@@ -473,6 +478,7 @@ def avaliar_chamado(chamado_id):
         return jsonify({"erro": "Este chamado já foi avaliado."}), 409
 
     chamado = _buscar_ou_404(chamado_id)
+    notificar_enfermagem("avaliado", chamado_id=chamado_id, andar=chamado.andar)
     return jsonify(chamado_to_dict(chamado))
 
 
@@ -709,6 +715,7 @@ def definir_status_leito_admin():
 
     if not definir_status_leito(andar, leito, ativo):
         return jsonify({"erro": "Andar ou leito inválido."}), 400
+    notificar_acesso("leito_status", andar=andar, leito=leito)
     return jsonify({"andar": andar, "leito": leito, "ativo": ativo})
 
 
@@ -768,6 +775,7 @@ def expirar_acesso_leito():
     leito = (dados.get("leito") or "").strip()
     if not expirar_leito(andar, leito):
         return jsonify({"erro": "Andar ou leito inválido."}), 400
+    notificar_acesso("expirado", andar=andar, leito=leito)
     return jsonify({"andar": andar, "leito": leito, "expirado": True})
 
 
@@ -775,4 +783,51 @@ def expirar_acesso_leito():
 @permissao_configuracoes_requerida
 def expirar_acesso_todos():
     expirar_todos()
+    notificar_acesso("expirado_todos", todos=True)
     return jsonify({"expirado": True})
+
+
+# ---------------------------------------------------------------------------
+# Streams SSE (Server-Sent Events) — tempo real orientado a eventos
+# ---------------------------------------------------------------------------
+@api_bp.route("/eventos", methods=["GET"])
+@login_requerido
+def eventos_enfermagem():
+    andares_permitidos = andares_permitidos_sessao()
+    incluir_acesso = request.args.get("incluir_acesso") == "1" and pode_configurar_sessao()
+    canais = ["enfermagem"] + (["enfermagem:acesso"] if incluir_acesso else [])
+
+    def filtro(evento, dados):
+        if evento == "acesso":
+            return incluir_acesso
+        if andares_permitidos is None:
+            return True
+        andar = dados.get("andar")
+        return andar is None or andar in andares_permitidos
+
+    return stream_sse(canais, filtro=filtro)
+
+
+@api_bp.route("/chamados/<int:chamado_id>/eventos", methods=["GET"])
+def eventos_chamado_enfermagem(chamado_id):
+    chamado = _buscar_ou_404(chamado_id)
+    if session.get("enfermagem_logado") and not pode_acessar_andar(chamado.andar):
+        acesso = acesso_atual()
+        if acesso is None or (acesso["andar"], acesso["leito"]) != (chamado.andar, chamado.leito):
+            return jsonify({"erro": "Sem permissão para acompanhar chamados deste andar."}), 403
+    return stream_sse([f"enfermagem:chamado:{chamado_id}"])
+
+
+@api_bp.route("/acesso/eventos", methods=["GET"])
+def eventos_acesso_paciente():
+    acesso = acesso_atual()
+    if acesso is None:
+        return jsonify({"erro": "Acesso expirado.", "acesso_expirado": True}), 403
+    andar_pac, leito_pac = acesso["andar"], acesso["leito"]
+
+    def filtro(_evento, dados):
+        if dados.get("todos"):
+            return True
+        return dados.get("andar") == andar_pac and dados.get("leito") == leito_pac
+
+    return stream_sse(["enfermagem:acesso"], filtro=filtro)
