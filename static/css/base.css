@@ -9,6 +9,14 @@
    é realmente específico dele (fluxo do paciente, chat, kanban).
    ========================================================================== */
 
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('../fonts/manrope-latin-variable.woff2') format('woff2');
+}
+
 :root {
   /* ---- Cor de marca (idêntica à paleta já validada do projeto) ---- */
   --primaria: #5c8fc4;
