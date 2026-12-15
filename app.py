@@ -4,6 +4,7 @@ import os
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
 from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from db import init_db
@@ -20,6 +21,26 @@ def create_app():
     app.json.ensure_ascii = False
     app.json.sort_keys = False
     app.jinja_env.policies["json.dumps_kwargs"] = {"sort_keys": False}
+
+    # SEC-05: impede subir em produção com SECRET_KEY ausente ou de dev
+    if not app.config.get("DEBUG") and not app.config.get("TESTING"):
+        chave = (app.config.get("SECRET_KEY") or "").strip()
+        if not chave or chave == Config.SECRET_KEY_PADRAO_DEV or len(chave) < 16:
+            raise RuntimeError(
+                "SECRET_KEY insegura ou não configurada para produção (FLASK_DEBUG=0). "
+                "Defina uma chave aleatória forte com pelo menos 16 caracteres."
+            )
+
+    # SEC-04: respeita X-Forwarded-For / X-Forwarded-Proto atrás de Ingress/proxy
+    proxy_hops = int(app.config.get("TRUST_PROXY_COUNT") or 0)
+    if proxy_hops > 0:
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=proxy_hops,
+            x_proto=proxy_hops,
+            x_host=proxy_hops,
+            x_prefix=proxy_hops,
+        )
 
     init_db(app)
 

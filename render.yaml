@@ -23,6 +23,8 @@ services:
         generateValue: true
       - key: SESSION_COOKIE_SECURE
         value: "1"
+      - key: TRUST_PROXY_COUNT
+        value: "1"
       - key: PGHOST
         sync: false   # preencha no painel com o host do seu PostgreSQL gerenciado
       - key: PGPORT

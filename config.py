@@ -37,7 +37,16 @@ def _env_bool(nome, padrao=False):
 
 
 class Config:
-    SECRET_KEY = os.environ.get("SECRET_KEY", "hospital-rio-grande-chave-dev")
+    SECRET_KEY_PADRAO_DEV = "hospital-rio-grande-chave-dev"
+    SECRET_KEY = os.environ.get("SECRET_KEY", SECRET_KEY_PADRAO_DEV)
+
+    # Número de proxies reversos confiáveis à frente da aplicação (ex.: 1 no
+    # Ingress NGINX do EKS ou Render). Ativa ProxyFix para IP real e HTTPS.
+    TRUST_PROXY_COUNT = int(os.environ.get("TRUST_PROXY_COUNT", "0"))
+
+    # Limites do barramento SSE (evita esgotamento de conexões do worker)
+    SSE_MAX_POR_IP = int(os.environ.get("SSE_MAX_POR_IP", "60"))
+    SSE_MAX_GLOBAL = int(os.environ.get("SSE_MAX_GLOBAL", "350"))
 
     PGHOST = os.environ.get("PGHOST", "localhost")
     PGPORT = int(os.environ.get("PGPORT", "5432"))

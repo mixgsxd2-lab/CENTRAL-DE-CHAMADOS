@@ -7,7 +7,7 @@ from flask import (
 )
 
 from db import get_db
-from ratelimit import permitido as rate_limit_permitido
+from ratelimit import esta_bloqueado, limpar_chave, registrar_falha
 from realtime import notificar_acesso
 from andares import andar_label, leito_valido as _leito_valido_andares
 from auth_api import destino_seguro_pos_login, resumo_usuario_header
@@ -160,20 +160,27 @@ def acompanhar(chamado_id):
 @pages_bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        if not rate_limit_permitido(f"enfermagem:{request.remote_addr}"):
+        usuario = request.form.get("usuario", "").strip()
+        senha = request.form.get("senha", "").strip()
+        ip = request.remote_addr or "desconhecido"
+        chave_ip = f"enfermagem:ip:{ip}"
+        chave_usr = f"enfermagem:usr:{ip}:{usuario.lower()}"
+
+        if esta_bloqueado(chave_ip, max_tentativas=40) or esta_bloqueado(chave_usr, max_tentativas=8):
             flash("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.")
             return render_template("enfermagem/login.html"), 429
 
-        usuario = request.form.get("usuario", "").strip()
-        senha = request.form.get("senha", "").strip()
         perfil, erro = autenticar_usuario_com_motivo(usuario, senha)
         if perfil is not None:
+            limpar_chave(chave_usr)
             registrar_sessao_enfermagem(perfil)
             padrao = url_for("enfermagem_pages.central")
             proximo = destino_seguro_pos_login(request.args.get("proximo"), padrao)
             if not perfil["pode_configurar"] and proximo.startswith("/enfermagem/configuracoes"):
                 proximo = padrao
             return redirect(proximo)
+        registrar_falha(chave_ip)
+        registrar_falha(chave_usr)
         flash(erro or "Usuário ou senha inválidos.")
     return render_template("enfermagem/login.html")
 

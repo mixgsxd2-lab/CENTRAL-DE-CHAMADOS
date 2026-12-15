@@ -14,19 +14,20 @@ import json
 import queue
 import threading
 
-from flask import Response
+from flask import Response, current_app, jsonify, request
 
 HEARTBEAT_SEGUNDOS = 25
 TAMANHO_FILA_CLIENTE = 32
 
 
 class _Assinante:
-    __slots__ = ("canais", "filtro", "fila")
+    __slots__ = ("canais", "filtro", "fila", "ip")
 
-    def __init__(self, canais, filtro=None):
+    def __init__(self, canais, filtro=None, ip=""):
         self.canais = frozenset(canais)
         self.filtro = filtro
         self.fila = queue.Queue(maxsize=TAMANHO_FILA_CLIENTE)
+        self.ip = ip
 
 
 class _BrokerEventos:
@@ -34,9 +35,15 @@ class _BrokerEventos:
         self._lock = threading.Lock()
         self._assinantes = set()
 
-    def inscrever(self, canais, filtro=None):
-        assinante = _Assinante(canais, filtro=filtro)
+    def inscrever(self, canais, filtro=None, ip="", max_por_ip=None, max_global=None):
+        assinante = _Assinante(canais, filtro=filtro, ip=ip)
         with self._lock:
+            if max_global is not None and len(self._assinantes) >= max_global:
+                return None
+            if max_por_ip is not None and ip:
+                ativos_ip = sum(1 for a in self._assinantes if a.ip == ip)
+                if ativos_ip >= max_por_ip:
+                    return None
             self._assinantes.add(assinante)
         return assinante
 
@@ -117,9 +124,16 @@ def notificar_hotelaria(tipo, chamado_id=None, andar=None):
 
 
 def stream_sse(canais, filtro=None, heartbeat_seg=HEARTBEAT_SEGUNDOS):
-    """Cria uma `Response` Flask de Server-Sent Events com heartbeat e limpeza
-    automática ao desconectar o cliente."""
-    assinante = broker.inscrever(canais, filtro=filtro)
+    """Cria uma `Response` Flask de Server-Sent Events com limite de conexões
+    por IP/global, heartbeat e limpeza automática ao desconectar o cliente."""
+    ip = request.remote_addr or ""
+    max_por_ip = int(current_app.config.get("SSE_MAX_POR_IP", 60))
+    max_global = int(current_app.config.get("SSE_MAX_GLOBAL", 350))
+    assinante = broker.inscrever(
+        canais, filtro=filtro, ip=ip, max_por_ip=max_por_ip, max_global=max_global,
+    )
+    if assinante is None:
+        return jsonify({"erro": "Limite de conexões em tempo real atingido. Tente novamente em instantes."}), 429
 
     def gerador():
         try:

@@ -15,7 +15,7 @@ from timeutils import (
     agrupar_por_dia, agrupar_por_hora, serie_periodo, inicio_janela_24h,
 )
 from andares import ANDARES, leito_valido
-from ratelimit import permitido as rate_limit_permitido
+from ratelimit import esta_bloqueado, limpar_chave, registrar_falha
 from realtime import notificar_hotelaria, stream_sse
 from hotelaria.models import (
     SERVICOS, META_ESPERA_MIN,
@@ -122,20 +122,27 @@ def _injetar_permissoes_hotelaria():
 @hotelaria_pages.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        if not rate_limit_permitido(f"hotelaria:{request.remote_addr}"):
+        usuario = request.form.get("usuario", "").strip()
+        senha = request.form.get("senha", "").strip()
+        ip = request.remote_addr or "desconhecido"
+        chave_ip = f"hotelaria:ip:{ip}"
+        chave_usr = f"hotelaria:usr:{ip}:{usuario.lower()}"
+
+        if esta_bloqueado(chave_ip, max_tentativas=40) or esta_bloqueado(chave_usr, max_tentativas=8):
             flash("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.")
             return render_template("hotelaria/login.html"), 429
 
-        usuario = request.form.get("usuario", "").strip()
-        senha = request.form.get("senha", "").strip()
         perfil, erro = autenticar_usuario_com_motivo(usuario, senha)
         if perfil is not None:
+            limpar_chave(chave_usr)
             registrar_sessao_hotelaria(perfil)
             padrao = url_for("hotelaria_pages.central")
             proximo = destino_seguro_pos_login(request.args.get("proximo"), padrao)
             if not perfil["pode_configurar"] and proximo.startswith("/hotelaria/configuracoes"):
                 proximo = padrao
             return redirect(proximo)
+        registrar_falha(chave_ip)
+        registrar_falha(chave_usr)
         flash(erro or "Usuário ou senha inválidos.")
     return render_template("hotelaria/login.html")
 
