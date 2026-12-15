@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/hotelaria.css') }}">
+<script nonce="{{ csp_nonce }}">try{if(localStorage.getItem("hrg_sidebar_colapsada")==="1")document.documentElement.classList.add("sidebar-colapsada-pref");}catch(e){}</script>
 {% block estilos_extra %}{% endblock %}
 </head>
 <body class="{% block body_classe %}{% endblock %}">

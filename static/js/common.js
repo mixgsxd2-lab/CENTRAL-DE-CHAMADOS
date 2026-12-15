@@ -391,6 +391,7 @@ window.HRG = (function () {
 
     const CHAVE = "hrg_sidebar_colapsada";
     function aplicar(colapsada) {
+      document.documentElement.classList.toggle("sidebar-colapsada-pref", colapsada);
       app.classList.toggle("sidebar-colapsada", colapsada);
       botao.setAttribute("aria-expanded", String(!colapsada));
       botao.title = colapsada ? "Expandir menu" : "Recolher menu";
@@ -402,6 +403,7 @@ window.HRG = (function () {
     } catch (e) {}
 
     botao.addEventListener("click", () => {
+      app.classList.add("sidebar-animar");
       const novoEstado = !app.classList.contains("sidebar-colapsada");
       aplicar(novoEstado);
       try { localStorage.setItem(CHAVE, novoEstado ? "1" : "0"); } catch (e) {}
