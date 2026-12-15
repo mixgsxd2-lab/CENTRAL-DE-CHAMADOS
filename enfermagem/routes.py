@@ -185,7 +185,7 @@ def login():
     return render_template("enfermagem/login.html")
 
 
-@pages_bp.route("/logout")
+@pages_bp.route("/logout", methods=["POST"])
 def logout():
     limpar_sessao_enfermagem()
     return redirect(url_for("portal.inicio"))

@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
+import hmac
 import logging
 import os
+import secrets
 
-from flask import Flask, jsonify, render_template, request, send_from_directory
+from flask import Flask, g, jsonify, render_template, request, send_from_directory, session
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -98,21 +100,51 @@ def create_app():
             return jsonify({"erro": "Erro interno. Tente novamente em instantes."}), 500
         return render_template("erro.html", codigo=500, mensagem="Algo deu errado. Tente novamente em instantes."), 500
 
+    @app.before_request
+    def _seguranca_requisicao():
+        g.csp_nonce = secrets.token_urlsafe(16)
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and app.config.get("CSRF_ENABLED", True):
+            esperado = session.get("csrf_token")
+            recebido = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token")
+            if not esperado or not recebido or not hmac.compare_digest(str(esperado), str(recebido)):
+                if _quer_json():
+                    return jsonify({"erro": "Token de segurança inválido ou sessão expirada. Recarregue a página."}), 403
+                return render_template(
+                    "erro.html",
+                    codigo=403,
+                    mensagem="Sessão expirada ou requisição inválida. Recarregue a página e tente novamente.",
+                ), 403
+
+    @app.context_processor
+    def _injetar_seguranca_templates():
+        token = session.get("csrf_token")
+        if not token:
+            token = secrets.token_urlsafe(32)
+            session["csrf_token"] = token
+        return {
+            "csrf_token": token,
+            "csp_nonce": getattr(g, "csp_nonce", ""),
+        }
+
     @app.after_request
     def _cabecalhos_seguranca(resposta):
+        nonce = getattr(g, "csp_nonce", "")
+        script_src = f"'self' 'nonce-{nonce}'" if nonce else "'self'"
         resposta.headers.setdefault("X-Content-Type-Options", "nosniff")
         resposta.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         resposta.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         resposta.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline'; "
+            f"script-src {script_src}; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src https://fonts.gstatic.com; "
             "img-src 'self' data:; "
             "connect-src 'self'",
         )
         resposta.headers.setdefault("Permissions-Policy", "geolocation=(), camera=(), microphone=()")
+        if app.config.get("SESSION_COOKIE_SECURE"):
+            resposta.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return resposta
 
     def _quer_json():

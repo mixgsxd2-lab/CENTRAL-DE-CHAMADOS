@@ -122,7 +122,7 @@
 <script src="{{ url_for('static', filename='js/dashboard_comum.js') }}"></script>
 <script src="{{ url_for('static', filename='js/enfermagem/dashboard.js') }}"></script>
 <script src="{{ url_for('static', filename='js/relatorio_pdf.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
   HRGRelatorioPDF.ligarBotao({
     botao: document.getElementById("botaoPdf"),
     urlRelatorio: "{{ url_for('enfermagem_pages.dashboard_relatorio') }}",

@@ -13,7 +13,8 @@
       {% endif %}
     {% endwith %}
 
-    <form method="POST" action="{{ url_for('hotelaria_pages.login') }}">
+    <form method="POST" action="{{ url_for('hotelaria_pages.login', proximo=request.args.get('proximo')) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="campo-form">
         <label for="usuario">Usuário ou e-mail</label>
         <input type="text" id="usuario" name="usuario" autocomplete="username" required>

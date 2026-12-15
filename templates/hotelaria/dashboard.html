@@ -1,7 +1,7 @@
 {% extends "hotelaria/base.html" %}
 {% block titulo %}Dashboard — Chamador de Hotelaria{% endblock %}
 {% block estilos_extra %}
-<script>
+<script nonce="{{ csp_nonce }}">
   window.SERVICOS = {{ servicos|tojson }};
 </script>
 {% endblock %}
@@ -115,7 +115,7 @@
 <script src="{{ url_for('static', filename='js/dashboard_comum.js') }}"></script>
 <script src="{{ url_for('static', filename='js/hotelaria/dashboard.js') }}"></script>
 <script src="{{ url_for('static', filename='js/relatorio_pdf.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
   HRGRelatorioPDF.ligarBotao({
     botao: document.getElementById("botaoPdf"),
     urlRelatorio: "{{ url_for('hotelaria_pages.dashboard_relatorio') }}",

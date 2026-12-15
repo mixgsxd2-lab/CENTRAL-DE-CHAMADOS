@@ -14,9 +14,18 @@ window.HRG = (function () {
   "use strict";
 
   function escapeHtml(texto) {
-    const div = document.createElement("div");
-    div.textContent = texto == null ? "" : String(texto);
-    return div.innerHTML;
+    if (texto == null) return "";
+    return String(texto)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function obterCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") || "" : "";
   }
 
   function formatarMinutos(min) {
@@ -87,9 +96,18 @@ window.HRG = (function () {
       else sinalExterno.addEventListener("abort", () => controlador.abort());
     }
 
+    const metodo = (opcoes.method || "GET").toUpperCase();
+    const headers = Object.assign({}, opcoes.headers || {});
+    if (!["GET", "HEAD", "OPTIONS"].includes(metodo)) {
+      const token = obterCsrfToken();
+      if (token && !headers["X-CSRF-Token"]) {
+        headers["X-CSRF-Token"] = token;
+      }
+    }
+
     let resp;
     try {
-      resp = await fetch(url, { ...opcoes, signal: controlador.signal });
+      resp = await fetch(url, { ...opcoes, headers, signal: controlador.signal });
     } catch (e) {
       clearTimeout(tempoLimite);
       if (e.name === "AbortError") {

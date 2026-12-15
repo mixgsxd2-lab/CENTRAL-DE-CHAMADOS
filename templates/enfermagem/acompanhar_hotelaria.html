@@ -28,7 +28,7 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/enfermagem/acesso_paciente.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
   window.CHAMADO_ID = {{ chamado_id }};
 </script>
 <script src="{{ url_for('static', filename='js/hotelaria/acompanhar.js') }}"></script>

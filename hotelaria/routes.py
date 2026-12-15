@@ -147,7 +147,7 @@ def login():
     return render_template("hotelaria/login.html")
 
 
-@hotelaria_pages.route("/logout")
+@hotelaria_pages.route("/logout", methods=["POST"])
 def logout():
     limpar_sessao_hotelaria()
     return redirect(url_for("portal.inicio"))
