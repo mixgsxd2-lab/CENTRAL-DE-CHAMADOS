@@ -343,13 +343,48 @@ window.HRG = (function () {
     });
   }
 
+  // ------------------------------------------------------------------
+  // Sidebar responsiva (mobile/tablet) + saudação acolhedora por turno
+  // ------------------------------------------------------------------
+  function inicializarSidebarMobile() {
+    const sidebar = document.querySelector("[data-sidebar]");
+    const backdrop = document.querySelector(".sidebar-backdrop");
+    const botoesAbrir = document.querySelectorAll("[data-abrir-sidebar]");
+    const botoesFechar = document.querySelectorAll("[data-fechar-sidebar]");
+    if (!sidebar) return;
+
+    function definirAberta(abrir) {
+      sidebar.classList.toggle("aberta", abrir);
+      if (backdrop) backdrop.hidden = !abrir;
+      botoesAbrir.forEach((b) => b.setAttribute("aria-expanded", String(abrir)));
+    }
+
+    botoesAbrir.forEach((b) => b.addEventListener("click", () => definirAberta(!sidebar.classList.contains("aberta"))));
+    botoesFechar.forEach((b) => b.addEventListener("click", () => definirAberta(false)));
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && sidebar.classList.contains("aberta")) definirAberta(false);
+    });
+  }
+
+  function inicializarSaudacaoTurno() {
+    const els = document.querySelectorAll("[data-saudacao-turno]");
+    if (!els.length) return;
+    const hora = new Date().getHours();
+    const saudacao = hora < 12 ? "Bom dia" : (hora < 18 ? "Boa tarde" : "Boa noite");
+    els.forEach((el) => { el.textContent = saudacao; });
+  }
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
       inicializarMenuUsuario();
+      inicializarSidebarMobile();
+      inicializarSaudacaoTurno();
       inicializarPWA();
     });
   } else {
     inicializarMenuUsuario();
+    inicializarSidebarMobile();
+    inicializarSaudacaoTurno();
     inicializarPWA();
   }
 

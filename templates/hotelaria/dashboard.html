@@ -6,11 +6,18 @@
 </script>
 {% endblock %}
 {% block conteudo %}
+<div class="app-admin">
 {% set pagina_ativa = 'dashboard' %}
 {% set titulo_header = 'Central de Hotelaria' %}
 {% include "hotelaria/_header_admin.html" %}
 
 <div class="pagina">
+  <div class="faixa-boas-vindas">
+    <div>
+      <h2>Dashboard de Hotelaria{% if hotelaria_andares_restritos %} · {{ hotelaria_andares_restritos|join(', ') }}{% endif %}</h2>
+      <p>Indicadores de atendimento, serviços mais solicitados e tempos de resposta.</p>
+    </div>
+  </div>
   <div class="barra-filtros barra-filtros-central barra-filtros-dashboard">
     <div class="grupo-pdf"><button class="botao-pdf" id="botaoPdf" type="button" title="Gerar relatório em PDF" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v6"/><path d="m9 15 3 3 3-3"/></svg>
@@ -101,6 +108,7 @@
       <div id="graficoAndar"></div>
     </div>
   </div>
+</div>
 </div>
 {% endblock %}
 {% block scripts %}

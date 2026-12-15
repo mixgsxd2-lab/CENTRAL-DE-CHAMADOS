@@ -8,6 +8,13 @@
   {% include "enfermagem/_header_admin.html" %}
 
   <div class="pagina-admin">
+    <div class="faixa-boas-vindas">
+      <div>
+        <h2>Histórico de Chamados{% if enfermagem_andares_restritos %} · {{ enfermagem_andares_restritos|join(', ') }}{% endif %}</h2>
+        <p>Consulte atendimentos finalizados, tempos registrados e avaliações dos pacientes.</p>
+      </div>
+    </div>
+
     <div class="grade-stats-central" id="gradeMetricas">
       <div class="stat-central"><span class="valor" id="mTotal">0</span><span class="rotulo">Total de chamados</span></div>
       <div class="stat-central"><span class="valor" id="mTempoEspera">-</span><span class="rotulo">Tempo médio de espera</span></div>

@@ -88,7 +88,20 @@
     // apenas chamados ativos; finalizados só no Histórico).
     const ativos = chamados.filter((c) => c.status !== "finalizado");
     if (!ativos.length) {
-      lista.innerHTML = `<div class="estado-vazio">Nenhum chamado encontrado com estes filtros.</div>`;
+      const temFiltroAtivo = Boolean(
+        (filtroBusca && filtroBusca.value.trim()) ||
+        (filtroAndar && filtroAndar.value) ||
+        (filtroServico && filtroServico.value && filtroServico.value !== "todos")
+      );
+      lista.innerHTML = temFiltroAtivo
+        ? `<div class="estado-vazio">Nenhum chamado encontrado com estes filtros.</div>`
+        : `<div class="estado-vazio estado-vazio-acolhedor">
+            <span class="estado-vazio-icone" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </span>
+            <strong>Tudo tranquilo por aqui</strong>
+            <span>Nenhum pedido de hotelaria ativo no momento. Novas solicitações aparecerão automaticamente.</span>
+          </div>`;
       return;
     }
     // Pendentes sempre à frente de em andamento (quem ainda não foi assumido

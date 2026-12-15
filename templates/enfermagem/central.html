@@ -8,6 +8,14 @@
   {% include "enfermagem/_header_admin.html" %}
 
   <div class="pagina-admin">
+    <div class="faixa-boas-vindas">
+      <div>
+        <span class="saudacao-turno" data-saudacao-turno>Olá</span>
+        <h2>Painel de Atendimento{% if enfermagem_andares_restritos %} · {{ enfermagem_andares_restritos|join(', ') }}{% endif %}</h2>
+        <p>Acompanhe e acolha as solicitações dos leitos em tempo real.</p>
+      </div>
+    </div>
+
     <div class="grade-stats-central" id="gradeStats">
       <div class="stat-central"><span class="valor" id="statPendentes">0</span><span class="rotulo">Pendentes</span></div>
       <div class="stat-central acento-atencao"><span class="valor" id="statEmAtendimento">0</span><span class="rotulo">Em atendimento</span></div>

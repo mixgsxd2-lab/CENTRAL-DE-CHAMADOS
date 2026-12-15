@@ -6,11 +6,19 @@
 </script>
 {% endblock %}
 {% block conteudo %}
+<div class="app-admin">
 {% set pagina_ativa = 'central' %}
 {% set titulo_header = 'Central de Hotelaria' %}
 {% include "hotelaria/_header_admin.html" %}
 
 <div class="pagina">
+  <div class="faixa-boas-vindas">
+    <div>
+      <span class="saudacao-turno" data-saudacao-turno>Olá</span>
+      <h2>Painel de Hotelaria{% if hotelaria_andares_restritos %} · {{ hotelaria_andares_restritos|join(', ') }}{% endif %}</h2>
+      <p>Acompanhe e acolha as solicitações de apoio e conforto dos leitos em tempo real.</p>
+    </div>
+  </div>
   <div class="grade-stats-central" id="gradeStats">
     <div class="stat-central"><span class="valor" id="statPendentes">0</span><span class="rotulo">Pendentes</span></div>
     <div class="stat-central acento-atencao"><span class="valor" id="statAndamento">0</span><span class="rotulo">Em andamento</span></div>
@@ -56,6 +64,7 @@
   <div class="lista-chamados-admin" id="listaChamados">
     <div class="estado-vazio">Carregando chamados...</div>
   </div>
+</div>
 </div>
 
 <div class="fundo-modal" id="fundoModal">

@@ -1779,12 +1779,451 @@ svg {
   color: var(--texto-suave);
 }
 
+/* ==========================================================================
+   App Shell moderno com Sidebar lateral acolhedora + conteúdo 100% fluido
+   ========================================================================== */
+.app-admin {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  min-height: 100vh;
+  background: #f5f7fb;
+}
+
+.topo-mobile,
+.sidebar-backdrop,
+.sidebar-fechar-mobile {
+  display: none;
+}
+
+.sidebar-admin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--branco);
+  border-right: 1px solid rgba(31, 58, 94, 0.08);
+  display: flex;
+  flex-direction: column;
+  padding: 22px 16px 18px;
+  gap: 16px;
+  z-index: 60;
+  overflow-y: auto;
+}
+
+.sidebar-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 6px 6px;
+}
+
+.sidebar-marca {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.sidebar-selo {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.sidebar-titulos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-titulos strong {
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--primaria);
+}
+
+.sidebar-titulos span {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+  margin-top: 2px;
+}
+
+.sidebar-unidade {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%);
+  border: 1px solid #dbeafe;
+  color: var(--primaria-escura);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sidebar-unidade-ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+  flex-shrink: 0;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.sidebar-secao {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  padding: 4px 12px 6px;
+}
+
+.sidebar-nav a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+  text-decoration: none;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  position: relative;
+}
+
+.sidebar-nav a svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.sidebar-nav a:hover {
+  background: #f4f7fb;
+  color: var(--texto);
+}
+
+.sidebar-nav a.ativo {
+  background: var(--primaria-clara);
+  color: var(--primaria-escura);
+  font-weight: 700;
+}
+
+.sidebar-nav a.ativo svg {
+  opacity: 1;
+  color: var(--primaria);
+}
+
+.sidebar-nav a.ativo::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3.5px;
+  border-radius: 0 4px 4px 0;
+  background: var(--primaria);
+}
+
+.sidebar-rodape {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(31, 58, 94, 0.07);
+}
+
+.sidebar-instalar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px dashed #bfd6ee;
+  background: #f8fbff;
+  color: var(--primaria-escura);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-instalar:hover {
+  background: var(--primaria-clara);
+  border-color: var(--primaria);
+}
+
+.sidebar-instalar svg {
+  width: 15px;
+  height: 15px;
+}
+
+.sidebar-usuario {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid var(--borda);
+}
+
+.sidebar-usuario-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.2;
+}
+
+.sidebar-usuario-meta strong {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-usuario-meta span {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.sidebar-sair {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--texto-suave);
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-sair:hover {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.sidebar-sair svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Faixa acolhedora de boas-vindas no topo da área principal */
+.faixa-boas-vindas {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(31, 58, 94, 0.07);
+}
+
+.saudacao-turno {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primaria);
+  margin-bottom: 3px;
+}
+
+.faixa-boas-vindas h2 {
+  margin: 0;
+  font-size: 1.42rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--texto);
+  line-height: 1.2;
+}
+
+.faixa-boas-vindas p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: var(--texto-suave);
+}
+
+/* Estado vazio acolhedor na Central */
+.estado-vazio-acolhedor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 52px 24px;
+  text-align: center;
+}
+
+.estado-vazio-icone {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #eaf2fb 0%, #e3f7ee 100%);
+  color: var(--primaria);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.estado-vazio-icone svg {
+  width: 24px;
+  height: 24px;
+}
+
+.estado-vazio-acolhedor strong {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.estado-vazio-acolhedor span {
+  font-size: 0.88rem;
+  color: var(--texto-suave);
+  max-width: 420px;
+}
+
+@media (max-width: 960px) {
+  .app-admin {
+    display: block;
+  }
+
+  .topo-mobile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--borda);
+    position: sticky;
+    top: 0;
+    z-index: 55;
+  }
+
+  .botao-menu-mobile {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--borda);
+    background: var(--branco);
+    color: var(--texto);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .botao-menu-mobile svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .marca-mobile {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    font-weight: 800;
+    font-size: 0.96rem;
+    color: var(--primaria);
+  }
+
+  .selo-mobile {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+  }
+
+  .usuario-avatar-mobile {
+    width: 32px;
+    height: 32px;
+    font-size: 0.72rem;
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.35);
+    z-index: 65;
+  }
+
+  .sidebar-backdrop[hidden] {
+    display: none;
+  }
+
+  .sidebar-admin {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 276px;
+    max-width: 84vw;
+    transform: translateX(-105%);
+    transition: transform 0.22s ease;
+    box-shadow: 8px 0 32px rgba(15, 23, 42, 0.14);
+    z-index: 70;
+  }
+
+  .sidebar-admin.aberta {
+    transform: translateX(0);
+  }
+
+  .sidebar-fechar-mobile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border: none;
+    background: #f1f5f9;
+    color: var(--texto-suave);
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+}
+
 .pagina-admin,
 .pagina {
   width: 100%;
-  max-width: 1520px;
-  margin: 0 auto;
-  padding: 24px 32px 60px;
+  max-width: none;
+  margin: 0;
+  padding: 28px 36px 56px;
 }
 
 .cabecalho-pagina {
@@ -3092,7 +3531,7 @@ svg {
 
   .pagina-admin,
   .pagina {
-    max-width: 1600px;
+    padding: 32px 44px 60px;
   }
 
   .portal-caixa {

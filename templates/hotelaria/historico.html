@@ -6,11 +6,18 @@
 </script>
 {% endblock %}
 {% block conteudo %}
+<div class="app-admin">
 {% set pagina_ativa = 'historico' %}
 {% set titulo_header = 'Central de Hotelaria' %}
 {% include "hotelaria/_header_admin.html" %}
 
 <div class="pagina">
+  <div class="faixa-boas-vindas">
+    <div>
+      <h2>Histórico de Hotelaria{% if hotelaria_andares_restritos %} · {{ hotelaria_andares_restritos|join(', ') }}{% endif %}</h2>
+      <p>Consulte pedidos finalizados, confirmações e avaliações dos pacientes.</p>
+    </div>
+  </div>
   <div class="grade-stats-central" id="gradeMetricas">
     <div class="stat-central"><span class="valor" id="mTotal">0</span><span class="rotulo">Total de chamados</span></div>
     <div class="stat-central"><span class="valor" id="mTempoEspera">-</span><span class="rotulo">Tempo médio de espera</span></div>
@@ -79,6 +86,7 @@
     <span id="textoPaginacao"></span>
     <button class="botao botao-fantasma pequeno" id="botaoCarregarMais" type="button">Carregar mais</button>
   </div>
+</div>
 </div>
 
 <div class="fundo-modal" id="fundoModal">
