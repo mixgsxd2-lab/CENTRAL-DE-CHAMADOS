@@ -1,0 +1,211 @@
+1
+00:00:01,500 --> 00:00:04,240
+Olá, equipe de enfermagem do Hospital Rio Grande!
+
+2
+00:00:04,260 --> 00:00:08,430
+Neste tutorial rápido, você vai aprender a usar a Central de Chamados:
+
+3
+00:00:08,430 --> 00:00:10,520
+o painel que recebe, em tempo real,
+
+4
+00:00:10,520 --> 00:00:13,500
+as solicitações feitas pelos pacientes nos leitos.
+
+5
+00:00:13,680 --> 00:00:14,470
+Para começar,
+
+6
+00:00:14,470 --> 00:00:19,400
+acesse a Central de Enfermagem e entre com o seu usuário ou e-mail e a sua senha.
+
+7
+00:00:19,560 --> 00:00:23,590
+Dependendo do seu perfil, você verá os chamados de todos os andares,
+
+8
+00:00:23,590 --> 00:00:25,250
+ou apenas os da sua unidade.
+
+9
+00:00:25,580 --> 00:00:28,290
+Esta é a tela principal: o Painel de Atendimento.
+
+10
+00:00:28,460 --> 00:00:31,040
+Ele se atualiza sozinho, a cada poucos segundos.
+
+11
+00:00:31,060 --> 00:00:33,000
+Não é preciso recarregar a página.
+
+12
+00:00:33,250 --> 00:00:37,130
+No topo, ficam os indicadores do momento: chamados pendentes,
+
+13
+00:00:37,130 --> 00:00:40,300
+em atendimento, críticos, acima do tempo esperado,
+
+14
+00:00:40,300 --> 00:00:41,700
+e os finalizados hoje.
+
+15
+00:00:41,900 --> 00:00:44,200
+Logo abaixo, cada cartão é um chamado.
+
+16
+00:00:44,220 --> 00:00:48,610
+Nele, você vê o leito, a prioridade, o tipo de solicitação, o status,
+
+17
+00:00:48,610 --> 00:00:51,470
+e há quanto tempo o paciente está aguardando.
+
+18
+00:00:51,650 --> 00:00:55,740
+A fila não segue a ordem de chegada: ela é organizada pela prioridade.
+
+19
+00:00:55,760 --> 00:00:59,930
+Vermelho é crítico, para urgências e para qualquer queixa de dor.
+
+20
+00:00:59,950 --> 00:01:03,980
+Amarelo é médio, como problemas no soro ou no acesso venoso.
+
+21
+00:01:04,000 --> 00:01:07,750
+E verde é baixo, como dúvidas e pedidos de orientação.
+
+22
+00:01:07,900 --> 00:01:10,680
+Cada prioridade tem uma meta de tempo de espera:
+
+23
+00:01:10,680 --> 00:01:14,500
+dez minutos para crítico, vinte para médio, e quarenta para baixo.
+
+24
+00:01:14,700 --> 00:01:17,920
+O tempo fica em destaque âmbar quando a meta está se aproximando,
+
+25
+00:01:17,920 --> 00:01:19,750
+e vermelho quando ela é ultrapassada.
+
+26
+00:01:20,300 --> 00:01:22,480
+Quando um paciente abre um novo chamado,
+
+27
+00:01:22,480 --> 00:01:26,230
+a Central emite um alerta sonoro, e o cartão aparece automaticamente,
+
+28
+00:01:26,230 --> 00:01:27,750
+já na posição certa da fila.
+
+29
+00:01:27,850 --> 00:01:29,850
+Para atender, clique no cartão.
+
+30
+00:01:29,950 --> 00:01:33,330
+Os detalhes se abrem, com a linha do tempo, a solicitação,
+
+31
+00:01:33,330 --> 00:01:35,430
+e o detalhe informado pelo paciente.
+
+32
+00:01:35,450 --> 00:01:37,200
+Clique em Assumir chamado.
+
+33
+00:01:37,300 --> 00:01:42,100
+Pronto: o status muda para Em atendimento, com o seu nome como responsável.
+
+34
+00:01:42,250 --> 00:01:45,880
+Assim, toda a equipe sabe que esse paciente já está sendo atendido.
+
+35
+00:01:45,900 --> 00:01:48,660
+Se outro profissional tentar assumir o mesmo chamado,
+
+36
+00:01:48,660 --> 00:01:50,750
+o sistema avisa que ele já foi assumido.
+
+37
+00:01:51,000 --> 00:01:51,920
+Depois de assumir,
+
+38
+00:01:51,920 --> 00:01:55,110
+o botão Finalizar atendimento fica bloqueado por dois minutos,
+
+39
+00:01:55,110 --> 00:01:56,550
+com uma contagem regressiva.
+
+40
+00:01:56,700 --> 00:01:59,200
+Esse é o tempo mínimo de atendimento.
+
+41
+00:01:59,300 --> 00:02:02,350
+Ao concluir, clique em Finalizar atendimento.
+
+42
+00:02:02,500 --> 00:02:06,850
+O chamado sai da Central, e passa a ficar disponível no Histórico.
+
+43
+00:02:07,150 --> 00:02:10,900
+Para encontrar chamados específicos, clique em Mais filtros.
+
+44
+00:02:11,100 --> 00:02:15,610
+Você pode filtrar por status e por prioridade, buscar por leito,
+
+45
+00:02:15,610 --> 00:02:19,840
+categoria ou detalhe, e escolher andar, tipo de solicitação,
+
+46
+00:02:19,840 --> 00:02:21,250
+período e ordenação.
+
+47
+00:02:21,650 --> 00:02:24,600
+Os filtros ativos aparecem logo acima da lista.
+
+48
+00:02:24,850 --> 00:02:29,150
+Remova um filtro no xis, ou todos de uma vez, em Limpar filtros.
+
+49
+00:02:29,650 --> 00:02:33,090
+Lembre-se: a prioridade da Central organiza a fila,
+
+50
+00:02:33,090 --> 00:02:36,050
+mas nunca substitui a sua avaliação clínica.
+
+51
+00:02:36,200 --> 00:02:39,770
+Atenda primeiro os críticos, fique de olho no tempo de espera,
+
+52
+00:02:39,770 --> 00:02:42,650
+e finalize cada chamado ao concluir o atendimento.
+
+53
+00:02:42,850 --> 00:02:45,100
+Obrigado, e bom plantão!
