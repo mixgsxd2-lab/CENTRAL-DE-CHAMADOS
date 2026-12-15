@@ -302,10 +302,55 @@ window.HRG = (function () {
     });
   }
 
+  // ------------------------------------------------------------------
+  // PWA: registra o Service Worker e liga o botão "Instalar aplicativo"
+  // quando o navegador disponibiliza `beforeinstallprompt`.
+  // ------------------------------------------------------------------
+  function inicializarPWA() {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    }
+
+    let eventoInstalacao = null;
+    const botoes = () => document.querySelectorAll("[data-instalar-pwa]");
+    const containers = () => document.querySelectorAll("[data-instalar-pwa-container]");
+
+    function atualizarVisibilidade(mostrar) {
+      botoes().forEach((b) => { b.hidden = !mostrar; });
+      containers().forEach((c) => { c.hidden = !mostrar; });
+    }
+
+    window.addEventListener("beforeinstallprompt", (ev) => {
+      ev.preventDefault();
+      eventoInstalacao = ev;
+      atualizarVisibilidade(true);
+    });
+
+    window.addEventListener("appinstalled", () => {
+      eventoInstalacao = null;
+      atualizarVisibilidade(false);
+    });
+
+    document.addEventListener("click", async (ev) => {
+      const botao = ev.target.closest("[data-instalar-pwa]");
+      if (!botao || !eventoInstalacao) return;
+      eventoInstalacao.prompt();
+      try {
+        await eventoInstalacao.userChoice;
+      } catch (e) {}
+      eventoInstalacao = null;
+      atualizarVisibilidade(false);
+    });
+  }
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", inicializarMenuUsuario);
+    document.addEventListener("DOMContentLoaded", () => {
+      inicializarMenuUsuario();
+      inicializarPWA();
+    });
   } else {
     inicializarMenuUsuario();
+    inicializarPWA();
   }
 
   // ------------------------------------------------------------------

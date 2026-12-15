@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Hospital Rio Grande</title>
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#5c8fc4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Central Chamados">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/pwa-icon-192.png') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/enfermagem.css') }}">
@@ -36,8 +42,16 @@
       </a>
     </div>
 
+    <div class="portal-instalar-wrap" data-instalar-pwa-container hidden>
+      <button type="button" class="botao-instalar-pwa" data-instalar-pwa>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Instalar aplicativo</span>
+      </button>
+    </div>
+
     <div class="portal-rodape">Hospital Rio Grande © 2026</div>
   </div>
 </div>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
 </body>
 </html>

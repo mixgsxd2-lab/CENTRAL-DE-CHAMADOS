@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "Central de Chamados — Hospital Rio Grande",
+  "short_name": "Central Chamados",
+  "description": "Central de Chamados de Enfermagem e Hotelaria do Hospital Rio Grande.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f8fb",
+  "theme_color": "#5c8fc4",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/static/img/pwa-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/img/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

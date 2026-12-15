@@ -2,7 +2,7 @@
 import logging
 import os
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
 from config import Config
@@ -38,6 +38,19 @@ def create_app():
     def healthz():
         """Sinal mínimo de disponibilidade para Docker e Kubernetes."""
         return "ok", 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+    @app.get("/manifest.webmanifest")
+    def pwa_manifest():
+        resp = send_from_directory(app.static_folder, "manifest.webmanifest", mimetype="application/manifest+json")
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    @app.get("/sw.js")
+    def pwa_service_worker():
+        resp = send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript")
+        resp.headers["Service-Worker-Allowed"] = "/"
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
 
     @app.errorhandler(404)
     def nao_encontrado(e):

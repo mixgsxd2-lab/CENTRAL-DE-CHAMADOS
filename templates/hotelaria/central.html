@@ -41,7 +41,7 @@
           {% endfor %}
         </select>
       </div>
-      <div class="campo-filtro">
+      <div class="campo-filtro"{% if andares|length <= 1 %} hidden{% endif %}>
         <label for="filtroAndar">Andar</label>
         <select id="filtroAndar" aria-label="Filtrar por andar">
           <option value="">Todos os andares</option>

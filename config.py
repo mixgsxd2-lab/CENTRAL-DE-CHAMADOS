@@ -71,19 +71,39 @@ class Config:
     ENFERMAGEM_USUARIO_TESTE = os.environ.get("ENFERMAGEM_USUARIO", "Enfermagem")
     ENFERMAGEM_SENHA_TESTE = os.environ.get("ENFERMAGEM_SENHA", "12345")
 
-    # Acessos iniciais por andar (camada transitória até a integração completa
-    # de perfis via API Central). Só é ativado quando ENFERMAGEM_7OANDAR_SENHA
-    # está explicitamente definida no ambiente — evita senha fraca em produção.
-    _SENHA_7OANDAR = (os.environ.get("ENFERMAGEM_7OANDAR_SENHA") or "").strip()
-    ENFERMAGEM_USUARIOS_SETOR = (
-        [
-            {
-                "usuario": os.environ.get("ENFERMAGEM_7OANDAR_USUARIO", "7oandar@hospitalriogrande.com.br"),
-                "senha": _SENHA_7OANDAR,
-                "andares_permitidos": ["7º ANDAR — LEITOS"],
-                "pode_configurar": False,
-            },
-        ]
-        if _SENHA_7OANDAR
-        else []
+    # -----------------------------------------------------------------
+    # Usuários padrão por andar / unidade (1 para cada unidade de andares.py).
+    # - `MAPA_ANDARES_POR_USUARIO` é sempre populado para aplicar a restrição
+    #   de visualização tanto em contas locais quanto em usuários autenticados
+    #   via API Central.
+    # - As contas locais só ficam ativas quando `ENFERMAGEM_SETORES_SENHA` ou
+    #   a variável individual `ENFERMAGEM_<SETOR>_SENHA` estiver definida no
+    #   ambiente (evita senha padrão fraca em produção).
+    # -----------------------------------------------------------------
+    _DEFINICOES_SETORES = (
+        ("1OANDAR_ONCOLOGIA", "1oandar.oncologia@hospitalriogrande.com.br", "1º ANDAR — ONCOLOGIA"),
+        ("1OANDAR_MATERNO", "1oandar.materno@hospitalriogrande.com.br", "1º ANDAR — MATERNO INFANTIL"),
+        ("TMO", "tmo@hospitalriogrande.com.br", "TMO — LEITOS"),
+        ("3OANDAR_MATERNO", "3oandar.materno@hospitalriogrande.com.br", "3º ANDAR — MATERNO INFANTIL"),
+        ("3OANDAR", "3oandar@hospitalriogrande.com.br", "3º ANDAR — LEITOS"),
+        ("UTI7", "uti7@hospitalriogrande.com.br", "UTI 7 — CIRÚRGICA"),
+        ("4OANDAR", "4oandar@hospitalriogrande.com.br", "4º ANDAR"),
+        ("5OANDAR", "5oandar@hospitalriogrande.com.br", "5º ANDAR — LEITOS"),
+        ("7OANDAR", "7oandar@hospitalriogrande.com.br", "7º ANDAR — LEITOS"),
     )
+
+    _SENHA_SETORES_COMUM = (os.environ.get("ENFERMAGEM_SETORES_SENHA") or "").strip()
+
+    MAPA_ANDARES_POR_USUARIO = {}
+    ENFERMAGEM_USUARIOS_SETOR = []
+    for _slug, _email_padrao, _andar_chave in _DEFINICOES_SETORES:
+        _usuario_setor = (os.environ.get(f"ENFERMAGEM_{_slug}_USUARIO") or _email_padrao).strip()
+        MAPA_ANDARES_POR_USUARIO[_usuario_setor.lower()] = [_andar_chave]
+        _senha_setor = (os.environ.get(f"ENFERMAGEM_{_slug}_SENHA") or _SENHA_SETORES_COMUM).strip()
+        if _senha_setor:
+            ENFERMAGEM_USUARIOS_SETOR.append({
+                "usuario": _usuario_setor,
+                "senha": _senha_setor,
+                "andares_permitidos": [_andar_chave],
+                "pode_configurar": False,
+            })

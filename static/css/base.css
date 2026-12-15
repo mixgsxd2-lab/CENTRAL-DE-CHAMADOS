@@ -1430,6 +1430,53 @@ svg {
   color: #991b1b;
 }
 
+.usuario-dropdown-btn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.usuario-dropdown-btn:hover {
+  background: var(--primaria-clara);
+  color: var(--primaria);
+}
+
+.portal-instalar-wrap {
+  margin-top: 22px;
+  display: flex;
+  justify-content: center;
+}
+
+.botao-instalar-pwa {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--borda);
+  background: var(--branco);
+  color: var(--primaria);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(31, 58, 94, 0.06);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.botao-instalar-pwa:hover {
+  background: var(--primaria-clara);
+  border-color: var(--primaria);
+  transform: translateY(-1px);
+}
+
+.botao-instalar-pwa svg {
+  width: 16px;
+  height: 16px;
+}
+
 @media (max-width: 960px) {
   .topo-interno {
     grid-template-columns: 1fr auto;

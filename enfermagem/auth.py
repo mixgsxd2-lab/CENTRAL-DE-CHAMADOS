@@ -85,9 +85,11 @@ def autenticar_usuario_com_motivo(usuario, senha):
     if api_configurada():
         resultado = autenticar_via_api(usuario_limpo, senha_limpa)
         if resultado.ok and resultado.dados:
+            mapa = current_app.config.get("MAPA_ANDARES_POR_USUARIO", {})
+            andares_restritos = mapa.get(usuario_limpo.lower())
             return {
                 "usuario": resultado.dados["usuario"],
-                "andares_permitidos": None,
+                "andares_permitidos": list(andares_restritos) if andares_restritos is not None else None,
                 "pode_configurar": False,
                 "origem": "api_central",
                 "api_user_id": resultado.dados.get("id"),
