@@ -1,12 +1,24 @@
 # -*- coding: utf-8 -*-
 
 import os
+import sys
 import psycopg2
 import psycopg2.extras
+import psycopg2.pool
 from flask import current_app, g
 
 os.environ["PGCLIENTENCODING"] = "utf-8"
 os.environ["LC_MESSAGES"] = "C"
+
+# Sob Gunicorn com worker gevent, habilita I/O cooperativo do psycopg2 para
+# que consultas ao RDS não bloqueiem streams SSE nem outras requisições.
+try:
+    _gevent_monkey = sys.modules.get("gevent.monkey")
+    if _gevent_monkey is not None and _gevent_monkey.is_module_patched("socket"):
+        from psycogreen.gevent import patch_psycopg
+        patch_psycopg()
+except Exception:
+    pass
 
 SCHEMA = """
 -- ---------------------------------------------------------------------
@@ -31,6 +43,7 @@ CREATE TABLE IF NOT EXISTS enfermagem_chamados (
 CREATE INDEX IF NOT EXISTS idx_enf_status ON enfermagem_chamados (status);
 CREATE INDEX IF NOT EXISTS idx_enf_leito ON enfermagem_chamados (leito);
 CREATE INDEX IF NOT EXISTS idx_enf_criado_em ON enfermagem_chamados (criado_em);
+CREATE INDEX IF NOT EXISTS idx_enf_andar_status_criado ON enfermagem_chamados (andar, status, criado_em);
 
 CREATE TABLE IF NOT EXISTS enfermagem_leitos_inativos (
     andar VARCHAR(100) NOT NULL,
@@ -73,6 +86,7 @@ CREATE TABLE IF NOT EXISTS hotelaria_chamados (
 CREATE INDEX IF NOT EXISTS idx_hotel_status ON hotelaria_chamados (status);
 CREATE INDEX IF NOT EXISTS idx_hotel_leito ON hotelaria_chamados (leito);
 CREATE INDEX IF NOT EXISTS idx_hotel_criado_em ON hotelaria_chamados (criado_em);
+CREATE INDEX IF NOT EXISTS idx_hotel_andar_status_criado ON hotelaria_chamados (andar, status, criado_em);
 
 CREATE TABLE IF NOT EXISTS hotelaria_mensagens (
     id SERIAL PRIMARY KEY,
@@ -94,17 +108,21 @@ CREATE TABLE IF NOT EXISTS hotelaria_avaliacoes (
 """
 
 
+def _kwargs_postgres(cfg):
+    return {
+        "host": cfg.get("PGHOST", "localhost"),
+        "user": cfg.get("PGUSER", "postgres"),
+        "password": cfg.get("PGPASSWORD"),
+        "dbname": cfg.get("PGDATABASE", "central_chamados"),
+        "port": cfg.get("PGPORT", 5432),
+        "client_encoding": "utf8",
+        "cursor_factory": psycopg2.extras.RealDictCursor,
+    }
+
+
 def _conectar_postgres(cfg):
     try:
-        return psycopg2.connect(
-            host=cfg.get("PGHOST", "localhost"),
-            user=cfg.get("PGUSER", "postgres"),
-            password=cfg.get("PGPASSWORD"),
-            dbname=cfg.get("PGDATABASE", "central_chamados"),
-            port=cfg.get("PGPORT", 5432),
-            client_encoding="utf8",
-            cursor_factory=psycopg2.extras.RealDictCursor,
-        )
+        return psycopg2.connect(**_kwargs_postgres(cfg))
     except UnicodeDecodeError as exc:
         # No Windows, o libpq pode retornar erros do PostgreSQL em CP1252
         # (ex.: "autenticação falhou"), causando UnicodeDecodeError no psycopg2.
@@ -112,16 +130,52 @@ def _conectar_postgres(cfg):
         raise psycopg2.OperationalError(msg) from exc
 
 
+def _obter_pool(app):
+    pool = app.extensions.get("pg_pool")
+    if pool is None:
+        try:
+            pool = psycopg2.pool.ThreadedConnectionPool(
+                minconn=1,
+                maxconn=int(app.config.get("PGPOOL_MAX", 15)),
+                **_kwargs_postgres(app.config),
+            )
+        except UnicodeDecodeError as exc:
+            msg = exc.object.decode("cp1252", errors="replace").strip()
+            raise psycopg2.OperationalError(msg) from exc
+        app.extensions["pg_pool"] = pool
+    return pool
+
+
 def get_db():
     if "db" not in g:
-        g.db = _conectar_postgres(current_app.config)
+        pool = _obter_pool(current_app._get_current_object())
+        conn = pool.getconn()
+        # Garante que conexões recicladas após reinício do RDS sejam substituídas.
+        if conn.closed:
+            pool.putconn(conn, close=True)
+            conn = pool.getconn()
+        g.db = conn
     return g.db
 
 
 def close_db(_exc=None):
     db = g.pop("db", None)
-    if db is not None:
-        db.close()
+    if db is None:
+        return
+    pool = current_app.extensions.get("pg_pool")
+    if pool is None:
+        if not db.closed:
+            db.close()
+        return
+    if db.closed:
+        pool.putconn(db, close=True)
+        return
+    try:
+        # Limpa qualquer transação abortada/pendente antes de devolver ao pool.
+        db.rollback()
+        pool.putconn(db)
+    except Exception:
+        pool.putconn(db, close=True)
 
 
 _MIGRACOES_COLUNAS = {

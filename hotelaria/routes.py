@@ -12,7 +12,7 @@ from flask import (
 from db import get_db, nova_conexao_standalone
 from timeutils import (
     agora, para_texto, parse_dt, limite_periodo, janela_comparativa_anterior,
-    agrupar_por_dia, agrupar_por_hora, serie_periodo, inicio_janela_24h,
+    agrupar_por_dia, agrupar_por_hora, serie_periodo, inicio_janela_24h, validar_data_iso,
 )
 from andares import ANDARES, leito_valido
 from ratelimit import esta_bloqueado, limpar_chave, registrar_falha
@@ -79,8 +79,8 @@ def _construir_filtros_dashboard(args, ignorar_periodo=False):
                 clausulas.append("criado_em >= %s")
                 params.append(para_texto(limite))
 
-        data_inicio = (args.get("data_inicio") or "").strip()
-        data_fim = (args.get("data_fim") or "").strip()
+        data_inicio = validar_data_iso(args.get("data_inicio"))
+        data_fim = validar_data_iso(args.get("data_fim"))
         if data_inicio:
             clausulas.append("criado_em >= %s")
             params.append(f"{data_inicio} 00:00:00")
@@ -750,8 +750,9 @@ def api_dashboard_resumo():
 def _verificar_confirmacoes_expiradas(app):
     while True:
         time.sleep(30)
-        conn = nova_conexao_standalone(app)
+        conn = None
         try:
+            conn = nova_conexao_standalone(app)
             agora_texto = para_texto(agora())
             with conn.cursor() as cursor:
                 cursor.execute(
@@ -772,7 +773,11 @@ def _verificar_confirmacoes_expiradas(app):
         except Exception:
             app.logger.exception("Falha ao verificar confirmações expiradas da Hotelaria")
         finally:
-            conn.close()
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
 
 # ---------------------------------------------------------------------------

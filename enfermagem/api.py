@@ -8,7 +8,7 @@ from realtime import notificar_acesso, notificar_enfermagem, stream_sse
 from timeutils import (
     agora, para_texto, limite_periodo, janela_comparativa_anterior,
     agrupar_por_dia, agrupar_por_hora, duracao_minutos,
-    serie_periodo, inicio_janela_24h,
+    serie_periodo, inicio_janela_24h, validar_data_iso,
 )
 
 from enfermagem.acesso import (
@@ -98,8 +98,8 @@ def _construir_filtros(args, ignorar_periodo=False):
 
     if not ignorar_periodo:
         periodo = args.get("periodo")
-        data_inicio = (args.get("data_inicio") or "").strip()
-        data_fim = (args.get("data_fim") or "").strip()
+        data_inicio = validar_data_iso(args.get("data_inicio"))
+        data_fim = validar_data_iso(args.get("data_fim"))
         if periodo:
             limite = limite_periodo(periodo)
             if limite is not None:
