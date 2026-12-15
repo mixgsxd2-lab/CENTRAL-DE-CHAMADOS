@@ -1787,6 +1787,108 @@ svg {
   grid-template-columns: 264px minmax(0, 1fr);
   min-height: 100vh;
   background: #f5f7fb;
+  transition: grid-template-columns 0.2s ease;
+}
+
+.sidebar-colapsar-desktop {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--borda);
+  background: #f8fafc;
+  color: var(--texto-suave);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.2s ease;
+}
+
+.sidebar-colapsar-desktop:hover {
+  background: var(--primaria-clara);
+  color: var(--primaria);
+  border-color: var(--primaria-suave);
+}
+
+.sidebar-colapsar-desktop svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.2s ease;
+}
+
+/* Estado recolhido em telas grandes (modo painel/TV: rail compacto de 78px) */
+@media (min-width: 961px) {
+  .app-admin.sidebar-colapsada {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-admin {
+    padding: 18px 10px 16px;
+    align-items: center;
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-topo {
+    flex-direction: column;
+    gap: 10px;
+    padding: 0;
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-titulos,
+  .app-admin.sidebar-colapsada .sidebar-unidade-texto,
+  .app-admin.sidebar-colapsada .sidebar-secao,
+  .app-admin.sidebar-colapsada .sidebar-nav a span,
+  .app-admin.sidebar-colapsada .sidebar-instalar span,
+  .app-admin.sidebar-colapsada .sidebar-usuario-meta {
+    display: none;
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-colapsar-desktop svg {
+    transform: rotate(180deg);
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-unidade {
+    justify-content: center;
+    padding: 8px;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-nav {
+    width: 100%;
+    align-items: center;
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-nav a {
+    justify-content: center;
+    width: 46px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-nav a svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-rodape {
+    width: 100%;
+    align-items: center;
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-instalar {
+    width: 44px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .app-admin.sidebar-colapsada .sidebar-usuario {
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 6px;
+    width: 52px;
+  }
 }
 
 .topo-mobile,
@@ -2118,6 +2220,10 @@ svg {
 @media (max-width: 960px) {
   .app-admin {
     display: block;
+  }
+
+  .sidebar-colapsar-desktop {
+    display: none;
   }
 
   .topo-mobile {

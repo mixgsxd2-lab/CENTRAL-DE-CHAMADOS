@@ -366,6 +366,30 @@ window.HRG = (function () {
     });
   }
 
+  function inicializarSidebarDesktop() {
+    const app = document.querySelector(".app-admin");
+    const botao = document.querySelector("[data-colapsar-sidebar]");
+    if (!app || !botao) return;
+
+    const CHAVE = "hrg_sidebar_colapsada";
+    function aplicar(colapsada) {
+      app.classList.toggle("sidebar-colapsada", colapsada);
+      botao.setAttribute("aria-expanded", String(!colapsada));
+      botao.title = colapsada ? "Expandir menu" : "Recolher menu";
+      botao.setAttribute("aria-label", colapsada ? "Expandir menu" : "Recolher menu");
+    }
+
+    try {
+      if (localStorage.getItem(CHAVE) === "1") aplicar(true);
+    } catch (e) {}
+
+    botao.addEventListener("click", () => {
+      const novoEstado = !app.classList.contains("sidebar-colapsada");
+      aplicar(novoEstado);
+      try { localStorage.setItem(CHAVE, novoEstado ? "1" : "0"); } catch (e) {}
+    });
+  }
+
   function inicializarSaudacaoTurno() {
     const els = document.querySelectorAll("[data-saudacao-turno]");
     if (!els.length) return;
@@ -378,12 +402,14 @@ window.HRG = (function () {
     document.addEventListener("DOMContentLoaded", () => {
       inicializarMenuUsuario();
       inicializarSidebarMobile();
+      inicializarSidebarDesktop();
       inicializarSaudacaoTurno();
       inicializarPWA();
     });
   } else {
     inicializarMenuUsuario();
     inicializarSidebarMobile();
+    inicializarSidebarDesktop();
     inicializarSaudacaoTurno();
     inicializarPWA();
   }
