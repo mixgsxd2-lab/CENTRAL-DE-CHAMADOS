@@ -60,6 +60,7 @@ class Config:
     # Integração com a API Central de Serviços (POST {AUTH_API_URL}/api/auth/login).
     # Quando AUTH_API_URL estiver vazia, apenas as contas locais são utilizadas.
     AUTH_API_URL = os.environ.get("AUTH_API_URL", "").strip().rstrip("/")
+    AUTH_API_HOST = os.environ.get("AUTH_API_HOST", "").strip()
     AUTH_API_DEVICE_NAME = os.environ.get("AUTH_API_DEVICE_NAME", "central-de-chamados").strip() or "central-de-chamados"
     AUTH_API_TIMEOUT = float(os.environ.get("AUTH_API_TIMEOUT", "10"))
     AUTH_API_VERIFY_SSL = _env_bool("AUTH_API_VERIFY_SSL", True)

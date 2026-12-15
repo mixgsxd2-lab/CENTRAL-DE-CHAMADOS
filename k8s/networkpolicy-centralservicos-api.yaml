@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-central-chamados-auth-ingress
+  namespace: prd-central-servicos
+spec:
+  podSelector:
+    matchLabels:
+      app: centralservicos-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: prd-central-chamados
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: central-chamados
+              app.kubernetes.io/component: application
+      ports:
+        - protocol: TCP
+          port: 8080

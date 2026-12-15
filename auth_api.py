@@ -95,13 +95,16 @@ def autenticar_via_api(identificador, senha, cfg=None):
     }
 
     url = f"{base_url}/api/auth/login"
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    if cfg.get("AUTH_API_HOST"):
+        headers["Host"] = cfg["AUTH_API_HOST"]
     req = urllib.request.Request(
         url,
         data=json.dumps(corpo).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
+        headers=headers,
         method="POST",
     )
 
@@ -280,12 +283,15 @@ def consultar_me(token, cfg=None):
         return ResultadoAuthAPI(ok=False, status_http=None, erro="API ou token ausente.")
 
     url = f"{base_url}/api/auth/me"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+    }
+    if cfg.get("AUTH_API_HOST"):
+        headers["Host"] = cfg["AUTH_API_HOST"]
     req = urllib.request.Request(
         url,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/json",
-        },
+        headers=headers,
         method="GET",
     )
     timeout = float(cfg.get("AUTH_API_TIMEOUT", 10))
