@@ -252,8 +252,15 @@ def api_obter_chamado(chamado_id):
 @hotelaria_api.route("/chamados/leito/<leito>", methods=["GET"])
 def api_chamados_por_leito(leito):
     db = get_db()
+    andares_permitidos = andares_permitidos_sessao() if session.get("hotelaria_logado") else None
     with db.cursor() as cursor:
-        cursor.execute("SELECT * FROM hotelaria_chamados WHERE leito = %s ORDER BY criado_em DESC LIMIT 20", (leito,))
+        if andares_permitidos is not None:
+            cursor.execute(
+                "SELECT * FROM hotelaria_chamados WHERE leito = %s AND andar = ANY(%s) ORDER BY criado_em DESC LIMIT 20",
+                (leito, andares_permitidos),
+            )
+        else:
+            cursor.execute("SELECT * FROM hotelaria_chamados WHERE leito = %s ORDER BY criado_em DESC LIMIT 20", (leito,))
         linhas = cursor.fetchall()
     return jsonify([chamado_to_dict(r) for r in linhas])
 
@@ -267,6 +274,11 @@ def api_enviar_mensagem(chamado_id):
 
     if remetente not in ("paciente", "central"):
         return jsonify({"erro": "Remetente inválido."}), 400
+    if remetente == "central":
+        if not session.get("hotelaria_logado"):
+            return jsonify({"erro": "Login necessário."}), 401
+        if not pode_acessar_andar(row.get("andar")):
+            return jsonify({"erro": "Sem permissão para operar chamados deste andar."}), 403
     if not texto:
         return jsonify({"erro": "Mensagem vazia."}), 400
     if len(texto) > MAX_MENSAGEM:
