@@ -67,7 +67,8 @@ CREATE TABLE IF NOT EXISTS hotelaria_chamados (
     finalizado_em VARCHAR(50),
     confirmacao_resolucao VARCHAR(50) NOT NULL DEFAULT 'nao_aplicavel',
     prazo_confirmacao VARCHAR(50),
-    andar VARCHAR(100)
+    andar VARCHAR(100),
+    profissional_responsavel VARCHAR(255)
 );
 CREATE INDEX IF NOT EXISTS idx_hotel_status ON hotelaria_chamados (status);
 CREATE INDEX IF NOT EXISTS idx_hotel_leito ON hotelaria_chamados (leito);
@@ -93,17 +94,27 @@ CREATE TABLE IF NOT EXISTS hotelaria_avaliacoes (
 """
 
 
-def get_db():
-    if "db" not in g:
-        g.db = psycopg2.connect(
-            host=current_app.config.get("PGHOST", "localhost"),
-            user=current_app.config.get("PGUSER", "postgres"),
-            password=current_app.config.get("PGPASSWORD"),
-            dbname=current_app.config.get("PGDATABASE", "central_chamados"),
-            port=current_app.config.get("PGPORT", 5432),
+def _conectar_postgres(cfg):
+    try:
+        return psycopg2.connect(
+            host=cfg.get("PGHOST", "localhost"),
+            user=cfg.get("PGUSER", "postgres"),
+            password=cfg.get("PGPASSWORD"),
+            dbname=cfg.get("PGDATABASE", "central_chamados"),
+            port=cfg.get("PGPORT", 5432),
             client_encoding="utf8",
             cursor_factory=psycopg2.extras.RealDictCursor,
         )
+    except UnicodeDecodeError as exc:
+        # No Windows, o libpq pode retornar erros do PostgreSQL em CP1252
+        # (ex.: "autenticação falhou"), causando UnicodeDecodeError no psycopg2.
+        msg = exc.object.decode("cp1252", errors="replace").strip()
+        raise psycopg2.OperationalError(msg) from exc
+
+
+def get_db():
+    if "db" not in g:
+        g.db = _conectar_postgres(current_app.config)
     return g.db
 
 
@@ -114,7 +125,10 @@ def close_db(_exc=None):
 
 
 _MIGRACOES_COLUNAS = {
-    "hotelaria_chamados": [("andar", "VARCHAR(100)")],
+    "hotelaria_chamados": [
+        ("andar", "VARCHAR(100)"),
+        ("profissional_responsavel", "VARCHAR(255)"),
+    ],
 }
 
 
@@ -149,12 +163,4 @@ def init_db(app):
 
 def nova_conexao_standalone(app):
     """Conexão avulsa para uso FORA do contexto de requisição."""
-    return psycopg2.connect(
-        host=app.config.get("PGHOST", "localhost"),
-        user=app.config.get("PGUSER", "postgres"),
-        password=app.config.get("PGPASSWORD"),
-        dbname=app.config.get("PGDATABASE", "central_chamados"),
-        port=app.config.get("PGPORT", 5432),
-        client_encoding="utf8",
-        cursor_factory=psycopg2.extras.RealDictCursor,
-    )
+    return _conectar_postgres(app.config)

@@ -9,6 +9,7 @@ paciente escolhe a opção "OUTROS".
 """
 import re
 
+from auth_api import formatar_profissional
 from timeutils import parse_dt, formata_data_br, formata_hora, duracao_minutos, agora
 
 SERVICOS = {
@@ -113,6 +114,9 @@ def chamado_to_dict(row, mensagens=None, avaliacao_row=None, nao_lida=None):
     fim_espera = iniciado_em or finalizado_em or agora()
     tempo_espera = duracao_minutos(criado_em, fim_espera) if criado_em else None
 
+    prof_bruto = row["profissional_responsavel"] if "profissional_responsavel" in row.keys() else None
+    prof = formatar_profissional(prof_bruto)
+
     dados = {
         "id": row["id"],
         "leito": row["leito"],
@@ -123,8 +127,12 @@ def chamado_to_dict(row, mensagens=None, avaliacao_row=None, nao_lida=None):
         "descricao_exibicao": descricao_exibicao(row["descricao"]),
         "status": row["status"],
         "origem": row["origem"],
+        "profissional_responsavel": prof["nome"],
+        "profissional_paciente": prof["paciente"],
+        "profissional_iniciais": prof["iniciais"],
         "criado_em": formata_data_br(criado_em),
-        "iniciado_em": formata_data_br(parse_dt(row["iniciado_em"])),
+        "iniciado_em": formata_data_br(iniciado_em),
+        "iniciado_em_hora": formata_hora(iniciado_em),
         "finalizado_em": formata_data_br(finalizado_em),
         "confirmacao_resolucao": row["confirmacao_resolucao"],
         "prazo_confirmacao": row["prazo_confirmacao"],

@@ -51,7 +51,18 @@ def _construir_filtros_dashboard(args, ignorar_periodo=False):
     if status and status != "todos":
         clausulas.append("status = %s")
         params.append(status)
-    if andar:
+    andares_permitidos = andares_permitidos_sessao()
+    if andares_permitidos is not None:
+        if andar:
+            if andar in andares_permitidos:
+                clausulas.append("andar = %s")
+                params.append(andar)
+            else:
+                clausulas.append("1 = 0")
+        else:
+            clausulas.append("andar = ANY(%s)")
+            params.append(andares_permitidos)
+    elif andar:
         clausulas.append("andar = %s")
         params.append(andar)
     if q:
@@ -78,13 +89,33 @@ def _construir_filtros_dashboard(args, ignorar_periodo=False):
 
     return clausulas, params
 
-def login_requerido(f):
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        if not session.get("hotelaria_logado"):
-            return redirect(url_for("hotelaria_pages.login", proximo=request.path))
-        return f(*args, **kwargs)
-    return decorated
+from andares import andar_label
+from auth_api import destino_seguro_pos_login, resumo_usuario_header
+from hotelaria.auth import (
+    andares_permitidos_sessao, andares_visiveis_sessao,
+    autenticar_usuario_com_motivo, limpar_sessao_hotelaria, login_requerido,
+    pode_acessar_andar, pode_configurar_sessao, registrar_sessao_hotelaria,
+)
+
+
+@hotelaria_pages.context_processor
+def _injetar_permissoes_hotelaria():
+    restritos = andares_permitidos_sessao()
+    labels_restritos = [andar_label(a) for a in restritos] if restritos is not None else None
+    pode_configurar = pode_configurar_sessao()
+    usuario_header = None
+    if session.get("hotelaria_logado"):
+        usuario_header = resumo_usuario_header(
+            session.get("hotelaria_usuario"),
+            origem=session.get("hotelaria_auth_origem", "local"),
+            pode_configurar=pode_configurar,
+            andares_restritos=labels_restritos,
+        )
+    return {
+        "hotelaria_pode_configurar": pode_configurar,
+        "hotelaria_andares_restritos": labels_restritos,
+        "hotelaria_usuario_header": usuario_header,
+    }
 
 
 @hotelaria_pages.route("/login", methods=["GET", "POST"])
@@ -96,22 +127,21 @@ def login():
 
         usuario = request.form.get("usuario", "").strip()
         senha = request.form.get("senha", "").strip()
-        if (
-            usuario == current_app.config["HOTELARIA_USUARIO_TESTE"]
-            and senha == current_app.config["HOTELARIA_SENHA_TESTE"]
-        ):
-            session["hotelaria_logado"] = True
-            session["hotelaria_usuario"] = usuario
-            proximo = request.args.get("proximo") or url_for("hotelaria_pages.central")
+        perfil, erro = autenticar_usuario_com_motivo(usuario, senha)
+        if perfil is not None:
+            registrar_sessao_hotelaria(perfil)
+            padrao = url_for("hotelaria_pages.central")
+            proximo = destino_seguro_pos_login(request.args.get("proximo"), padrao)
+            if not perfil["pode_configurar"] and proximo.startswith("/hotelaria/configuracoes"):
+                proximo = padrao
             return redirect(proximo)
-        flash("Usuário ou senha inválidos.")
+        flash(erro or "Usuário ou senha inválidos.")
     return render_template("hotelaria/login.html")
 
 
 @hotelaria_pages.route("/logout")
 def logout():
-    session.pop("hotelaria_logado", None)
-    session.pop("hotelaria_usuario", None)
+    limpar_sessao_hotelaria()
     return redirect(url_for("portal.inicio"))
 
 @hotelaria_pages.route("/paciente")
@@ -122,13 +152,13 @@ def paciente():
 @hotelaria_pages.route("/central")
 @login_requerido
 def central():
-    return render_template("hotelaria/central.html", servicos=SERVICOS, andares=list(ANDARES.keys()))
+    return render_template("hotelaria/central.html", servicos=SERVICOS, andares=andares_visiveis_sessao())
 
 
 @hotelaria_pages.route("/dashboard")
 @login_requerido
 def dashboard():
-    return render_template("hotelaria/dashboard.html", servicos=SERVICOS, andares=list(ANDARES.keys()))
+    return render_template("hotelaria/dashboard.html", servicos=SERVICOS, andares=andares_visiveis_sessao())
 
 
 @hotelaria_pages.route("/dashboard/relatorio")
@@ -145,7 +175,7 @@ def dashboard_relatorio():
 @hotelaria_pages.route("/historico")
 @login_requerido
 def historico():
-    return render_template("hotelaria/historico.html", servicos=SERVICOS, andares=list(ANDARES.keys()))
+    return render_template("hotelaria/historico.html", servicos=SERVICOS, andares=andares_visiveis_sessao())
 
 def _buscar_chamado_ou_404(chamado_id):
     db = get_db()
@@ -210,14 +240,27 @@ def api_criar_chamado():
 
 @hotelaria_api.route("/chamados/<int:chamado_id>", methods=["GET"])
 def api_obter_chamado(chamado_id):
-    return jsonify(_chamado_completo_dict(chamado_id))
+    dados = _chamado_completo_dict(chamado_id)
+    if session.get("hotelaria_logado") and not pode_acessar_andar(dados.get("andar")):
+        from enfermagem.acesso import acesso_atual
+        acesso = acesso_atual()
+        if acesso is None or (acesso["andar"], acesso["leito"]) != (dados.get("andar"), dados.get("leito")):
+            return jsonify({"erro": "Sem permissão para visualizar chamados deste andar."}), 403
+    return jsonify(dados)
 
 
 @hotelaria_api.route("/chamados/leito/<leito>", methods=["GET"])
 def api_chamados_por_leito(leito):
     db = get_db()
+    andares_permitidos = andares_permitidos_sessao() if session.get("hotelaria_logado") else None
     with db.cursor() as cursor:
-        cursor.execute("SELECT * FROM hotelaria_chamados WHERE leito = %s ORDER BY criado_em DESC LIMIT 20", (leito,))
+        if andares_permitidos is not None:
+            cursor.execute(
+                "SELECT * FROM hotelaria_chamados WHERE leito = %s AND andar = ANY(%s) ORDER BY criado_em DESC LIMIT 20",
+                (leito, andares_permitidos),
+            )
+        else:
+            cursor.execute("SELECT * FROM hotelaria_chamados WHERE leito = %s ORDER BY criado_em DESC LIMIT 20", (leito,))
         linhas = cursor.fetchall()
     return jsonify([chamado_to_dict(r) for r in linhas])
 
@@ -231,6 +274,11 @@ def api_enviar_mensagem(chamado_id):
 
     if remetente not in ("paciente", "central"):
         return jsonify({"erro": "Remetente inválido."}), 400
+    if remetente == "central":
+        if not session.get("hotelaria_logado"):
+            return jsonify({"erro": "Login necessário."}), 401
+        if not pode_acessar_andar(row.get("andar")):
+            return jsonify({"erro": "Sem permissão para operar chamados deste andar."}), 403
     if not texto:
         return jsonify({"erro": "Mensagem vazia."}), 400
     if len(texto) > MAX_MENSAGEM:
@@ -303,8 +351,15 @@ def api_criar_avaliacao(chamado_id):
 @login_requerido
 def api_central_resumo():
     db = get_db()
+    andares_permitidos = andares_permitidos_sessao()
+    filtro_andar_sql = " AND andar = ANY(%s)" if andares_permitidos is not None else ""
+    filtro_andar_param = (andares_permitidos,) if andares_permitidos is not None else ()
+
     with db.cursor() as cursor:
-        cursor.execute(f"SELECT * FROM hotelaria_chamados WHERE status IN ('{STATUS_PENDENTE}', '{STATUS_ANDAMENTO}')")
+        cursor.execute(
+            f"SELECT * FROM hotelaria_chamados WHERE status IN ('{STATUS_PENDENTE}', '{STATUS_ANDAMENTO}')" + filtro_andar_sql,
+            filtro_andar_param,
+        )
         ativos = cursor.fetchall()
     pendentes = sum(1 for c in ativos if c["status"] == STATUS_PENDENTE)
     andamento = sum(1 for c in ativos if c["status"] == STATUS_ANDAMENTO)
@@ -313,17 +368,17 @@ def api_central_resumo():
     hoje_texto = para_texto(agora().replace(hour=0, minute=0, second=0, microsecond=0))
     with db.cursor() as cursor:
         cursor.execute(
-            "SELECT COUNT(*) AS total FROM hotelaria_chamados WHERE status = %s AND finalizado_em >= %s",
-            (STATUS_FINALIZADO, hoje_texto),
+            "SELECT COUNT(*) AS total FROM hotelaria_chamados WHERE status = %s AND finalizado_em >= %s" + filtro_andar_sql,
+            (STATUS_FINALIZADO, hoje_texto) + filtro_andar_param,
         )
         finalizados_hoje = cursor.fetchone()["total"]
 
     with db.cursor() as cursor:
         cursor.execute(
-            """SELECT servico, COUNT(*) as total FROM hotelaria_chamados
-            WHERE criado_em >= %s AND servico != 'outros'
-            GROUP BY servico ORDER BY total DESC LIMIT 1""",
-            (hoje_texto,)
+            "SELECT servico, COUNT(*) as total FROM hotelaria_chamados "
+            "WHERE criado_em >= %s AND servico != 'outros'" + filtro_andar_sql + " "
+            "GROUP BY servico ORDER BY total DESC LIMIT 1",
+            (hoje_texto,) + filtro_andar_param,
         )
         linha_top = cursor.fetchone()
     setor_mais_requisitado_hoje = SERVICOS[linha_top["servico"]]["nome"] if linha_top else None
@@ -359,7 +414,18 @@ def api_listar_chamados():
         params.append(status)
     elif request.args.get("status_ativos"):
         clausulas.append(f"status IN ('{STATUS_PENDENTE}', '{STATUS_ANDAMENTO}')")
-    if andar:
+    andares_permitidos = andares_permitidos_sessao()
+    if andares_permitidos is not None:
+        if andar:
+            if andar in andares_permitidos:
+                clausulas.append("andar = %s")
+                params.append(andar)
+            else:
+                clausulas.append("1 = 0")
+        else:
+            clausulas.append("andar = ANY(%s)")
+            params.append(andares_permitidos)
+    elif andar:
         clausulas.append("andar = %s")
         params.append(andar)
     if leito:
@@ -410,14 +476,23 @@ def api_listar_chamados():
 @login_requerido
 def api_assumir_chamado(chamado_id):
     row = _buscar_chamado_ou_404(chamado_id)
-    if row["status"] == STATUS_PENDENTE:
-        db = get_db()
-        with db.cursor() as cursor:
-            cursor.execute(
-                "UPDATE hotelaria_chamados SET status = %s, iniciado_em = %s WHERE id = %s",
-                (STATUS_ANDAMENTO, para_texto(agora()), chamado_id)
-            )
-        db.commit()
+    if not pode_acessar_andar(row.get("andar")):
+        return jsonify({"erro": "Sem permissão para operar chamados deste andar."}), 403
+    if row["status"] != STATUS_PENDENTE:
+        return jsonify({"erro": "Este chamado já foi assumido por outro profissional ou não está mais pendente."}), 409
+
+    profissional = session.get("hotelaria_usuario") or "Equipe de Hotelaria"
+    db = get_db()
+    with db.cursor() as cursor:
+        cursor.execute(
+            "UPDATE hotelaria_chamados SET status = %s, iniciado_em = %s, profissional_responsavel = %s "
+            "WHERE id = %s AND status = %s",
+            (STATUS_ANDAMENTO, para_texto(agora()), profissional, chamado_id, STATUS_PENDENTE),
+        )
+        rowcount = cursor.rowcount
+    db.commit()
+    if rowcount == 0:
+        return jsonify({"erro": "Este chamado já foi assumido por outro profissional."}), 409
     return jsonify(_chamado_completo_dict(chamado_id))
 
 
@@ -425,6 +500,8 @@ def api_assumir_chamado(chamado_id):
 @login_requerido
 def api_alterar_status(chamado_id):
     row = _buscar_chamado_ou_404(chamado_id)
+    if not pode_acessar_andar(row.get("andar")):
+        return jsonify({"erro": "Sem permissão para operar chamados deste andar."}), 403
     dados = request.get_json(silent=True) or {}
     novo_status = dados.get("status")
 
@@ -447,6 +524,9 @@ def api_alterar_status(chamado_id):
     if novo_status == STATUS_ANDAMENTO and not row["iniciado_em"]:
         campos.append("iniciado_em = %s")
         valores.append(para_texto(agora()))
+    if novo_status == STATUS_ANDAMENTO and not row.get("profissional_responsavel"):
+        campos.append("profissional_responsavel = %s")
+        valores.append(session.get("hotelaria_usuario") or "Equipe de Hotelaria")
     if novo_status == STATUS_FINALIZADO:
         campos.append("finalizado_em = %s")
         valores.append(para_texto(agora()))
@@ -465,7 +545,9 @@ def api_alterar_status(chamado_id):
 @hotelaria_api.route("/central/chamados/<int:chamado_id>/marcar_lido", methods=["POST"])
 @login_requerido
 def api_marcar_lido(chamado_id):
-    _buscar_chamado_ou_404(chamado_id)
+    row = _buscar_chamado_ou_404(chamado_id)
+    if not pode_acessar_andar(row.get("andar")):
+        return jsonify({"erro": "Sem permissão para operar chamados deste andar."}), 403
     db = get_db()
     with db.cursor() as cursor:
         cursor.execute("UPDATE hotelaria_mensagens SET lida_central = 1 WHERE chamado_id = %s AND remetente = 'paciente' AND lida_central = 0", (chamado_id,))
@@ -531,9 +613,10 @@ def api_dashboard_resumo():
     por_andar = {}
     chamados_sem_andar = 0
     filtro_andar = request.args.get("andar")
+    andares_visiveis = andares_visiveis_sessao()
     por_andar_status = {
         nome: {"pendente": 0, "em_andamento": 0, "finalizado": 0}
-        for nome in ANDARES if not filtro_andar or nome == filtro_andar
+        for nome in andares_visiveis if not filtro_andar or nome == filtro_andar
     }
     for c in linhas:
         valor_andar = c["andar"] if "andar" in c.keys() else None

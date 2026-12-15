@@ -3,19 +3,18 @@
 
 {% block conteudo %}
 <div class="app-admin">
-  <header class="topo-admin">
-    <div class="marca-admin">
-      <img src="{{ url_for('static', filename='img/hotelaria-logo-icon.png') }}" alt="Hospital Rio Grande" class="selo-admin">
-      <div class="titulos-admin">
-        <h1>Histórico de Chamados</h1>
-        <span>Hospital Rio Grande</span>
-      </div>
-    </div>
-    {% set pagina_ativa = 'historico' %}
-    {% include "enfermagem/_nav_admin.html" %}
-  </header>
+  {% set pagina_ativa = 'historico' %}
+  {% set titulo_header = 'Central de Enfermagem' %}
+  {% include "enfermagem/_header_admin.html" %}
 
   <div class="pagina-admin">
+    <div class="faixa-boas-vindas">
+      <div>
+        <h2>Histórico de Chamados{% if enfermagem_andares_restritos %} · {{ enfermagem_andares_restritos|join(', ') }}{% endif %}</h2>
+        <p>Consulte atendimentos finalizados, tempos registrados e avaliações dos pacientes.</p>
+      </div>
+    </div>
+
     <div class="grade-stats-central" id="gradeMetricas">
       <div class="stat-central"><span class="valor" id="mTotal">0</span><span class="rotulo">Total de chamados</span></div>
       <div class="stat-central"><span class="valor" id="mTempoEspera">-</span><span class="rotulo">Tempo médio de espera</span></div>
@@ -44,7 +43,7 @@
           <option value="baixa">🟢 Baixo</option>
         </select>
       </div>
-      <div class="campo-filtro">
+      <div class="campo-filtro"{% if andares|length <= 1 %} hidden{% endif %}>
         <label for="filtroAndar">Andar</label>
         <select id="filtroAndar">
           <option value="">Todos</option>

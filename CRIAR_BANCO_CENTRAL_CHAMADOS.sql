@@ -137,13 +137,16 @@ CREATE TABLE IF NOT EXISTS hotelaria_chamados (
     finalizado_em VARCHAR(50),
     confirmacao_resolucao VARCHAR(50) NOT NULL DEFAULT 'nao_aplicavel',
     prazo_confirmacao VARCHAR(50),
-    andar VARCHAR(100)
+    andar VARCHAR(100),
+    profissional_responsavel VARCHAR(255)
 );
 
--- A aplicação também possui esta migração idempotente para instalações em que
--- a tabela existia antes da coluna andar ser adicionada.
+-- A aplicação também possui estas migrações idempotentes para instalações em que
+-- a tabela existia antes das colunas novas serem adicionadas.
 ALTER TABLE hotelaria_chamados
     ADD COLUMN IF NOT EXISTS andar VARCHAR(100);
+ALTER TABLE hotelaria_chamados
+    ADD COLUMN IF NOT EXISTS profissional_responsavel VARCHAR(255);
 
 CREATE INDEX IF NOT EXISTS idx_hotel_status
     ON hotelaria_chamados (status);

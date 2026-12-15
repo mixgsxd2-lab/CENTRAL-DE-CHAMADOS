@@ -87,6 +87,11 @@
       <div class="cartao-status surgir">
         <span class="selo-status-grande ${chamado.status}">${ROTULO_STATUS[chamado.status] || escapeHtml(chamado.status)}</span>
         <div class="trilha-status">${trilhaHtml()}</div>
+        ${HRG.cartaoProfissionalPacienteHtml(chamado, {
+          equipe: "Equipe de Hotelaria",
+          objeto: "pedido",
+          horaInicio: chamado.iniciado_em_hora,
+        })}
         <div class="resumo-chamado">
           <div><b>Serviço:</b> ${escapeHtml(chamado.servico_nome)}</div>
           <div><b>Solicitação:</b> ${escapeHtml(chamado.descricao_exibicao || chamado.descricao)}</div>
@@ -119,10 +124,13 @@
       return;
     }
 
+    const tituloAvaliacao = chamado.profissional_paciente
+      ? `Como foi o atendimento de ${escapeHtml(chamado.profissional_paciente)}?`
+      : "Como foi o atendimento?";
     const estrelasHtml = [1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-label="${n} estrela${n > 1 ? "s" : ""}">★</button>`).join("");
     area.innerHTML = `
       <div class="caixa-avaliacao surgir">
-        <h3 style="margin:0;">Como foi o atendimento?</h3>
+        <h3 style="margin:0;">${tituloAvaliacao}</h3>
         <div class="estrelas" id="estrelasAvaliacao">${estrelasHtml}</div>
         <textarea id="comentarioAvaliacao" maxlength="300" placeholder="Comentário (opcional)" aria-label="Comentário sobre o atendimento"></textarea>
         <button class="botao largo" id="botaoEnviarAvaliacao" style="margin-top:12px;">Enviar avaliação</button>
@@ -184,7 +192,7 @@
   }
 
   function snapshot(c) {
-    return `${c.status}|${c.tem_avaliacao}`;
+    return `${c.status}|${c.tem_avaliacao}|${c.profissional_paciente || ""}`;
   }
 
   // Atualização em quase tempo real por polling; só redesenha quando algo

@@ -14,7 +14,10 @@ from enfermagem.acesso import (
     acesso_atual, expirar_leito, expirar_todos, inicio_janela_avaliacao, obter_token, proxima_meia_noite,
     status_leitos,
 )
-from enfermagem.auth import acesso_paciente_requerido, login_requerido
+from enfermagem.auth import (
+    acesso_paciente_requerido, andares_permitidos_sessao, andares_visiveis_sessao,
+    login_requerido, permissao_configuracoes_requerida, pode_acessar_andar,
+)
 from enfermagem.constants import (
     ANDARES, CATEGORIAS, CATEGORIA_OUTROS,
     leito_valido, categoria_valida, opcao_valida,
@@ -66,7 +69,18 @@ def _construir_filtros(args, ignorar_periodo=False):
         params.append(status)
     elif args.get("status_ativos"):
         clausulas.append(f"status IN ('{STATUS_PENDENTE}', '{STATUS_EM_ATENDIMENTO}')")
-    if andar:
+    andares_permitidos = andares_permitidos_sessao()
+    if andares_permitidos is not None:
+        if andar:
+            if andar in andares_permitidos:
+                clausulas.append("andar = %s")
+                params.append(andar)
+            else:
+                clausulas.append("1 = 0")
+        else:
+            clausulas.append("andar = ANY(%s)")
+            params.append(andares_permitidos)
+    elif andar:
         clausulas.append("andar = %s")
         params.append(andar)
     if leito:
@@ -353,6 +367,10 @@ def listar_chamados():
 @api_bp.route("/chamados/<int:chamado_id>", methods=["GET"])
 def detalhe_chamado(chamado_id):
     chamado = _buscar_ou_404(chamado_id)
+    if session.get("enfermagem_logado") and not pode_acessar_andar(chamado.andar):
+        acesso = acesso_atual()
+        if acesso is None or (acesso["andar"], acesso["leito"]) != (chamado.andar, chamado.leito):
+            return jsonify({"erro": "Sem permissão para visualizar chamados deste andar."}), 403
     return jsonify(chamado_to_dict(chamado))
 
 
@@ -377,6 +395,8 @@ def _transicao_atomica(chamado_id, status_esperado, novo_status, campos_extra):
 @login_requerido
 def assumir_chamado(chamado_id):
     chamado = _buscar_ou_404(chamado_id)
+    if not pode_acessar_andar(chamado.andar):
+        return jsonify({"erro": "Sem permissão para operar chamados deste andar."}), 403
     if chamado.status != STATUS_PENDENTE:
         return jsonify({"erro": "Este chamado já foi assumido por outro profissional ou não está mais pendente."}), 409
 
@@ -397,6 +417,8 @@ def assumir_chamado(chamado_id):
 @login_requerido
 def finalizar_chamado(chamado_id):
     chamado = _buscar_ou_404(chamado_id)
+    if not pode_acessar_andar(chamado.andar):
+        return jsonify({"erro": "Sem permissão para operar chamados deste andar."}), 403
     if chamado.status != STATUS_EM_ATENDIMENTO:
         return jsonify({"erro": "O chamado precisa estar em atendimento antes de ser finalizado."}), 409
 
@@ -461,23 +483,35 @@ def dashboard_tv():
     hoje = agora().replace(hour=0, minute=0, second=0, microsecond=0)
     hoje_texto = para_texto(hoje)
 
+    andares_permitidos = andares_permitidos_sessao()
+    filtro_andar_sql = " AND andar = ANY(%s)" if andares_permitidos is not None else ""
+    filtro_andar_param = (andares_permitidos,) if andares_permitidos is not None else ()
+
     with db.cursor() as cursor:
-        cursor.execute("SELECT * FROM enfermagem_chamados WHERE status IN ('pendente', 'em_atendimento')")
+        cursor.execute(
+            "SELECT * FROM enfermagem_chamados WHERE status IN ('pendente', 'em_atendimento')" + filtro_andar_sql,
+            filtro_andar_param,
+        )
         linhas_ativas = cursor.fetchall()
 
         cursor.execute(
-            "SELECT * FROM enfermagem_chamados WHERE status = 'finalizado' AND finalizado_em >= %s "
-            "ORDER BY finalizado_em DESC LIMIT 8",
-            (hoje_texto,),
+            "SELECT * FROM enfermagem_chamados WHERE status = 'finalizado' AND finalizado_em >= %s"
+            + filtro_andar_sql
+            + " ORDER BY finalizado_em DESC LIMIT 8",
+            (hoje_texto,) + filtro_andar_param,
         )
         linhas_finalizados = cursor.fetchall()
 
-        cursor.execute("SELECT COUNT(*) AS total FROM enfermagem_chamados WHERE criado_em >= %s", (hoje_texto,))
+        cursor.execute(
+            "SELECT COUNT(*) AS total FROM enfermagem_chamados WHERE criado_em >= %s" + filtro_andar_sql,
+            (hoje_texto,) + filtro_andar_param,
+        )
         total_hoje = cursor.fetchone()["total"]
 
         cursor.execute(
-            "SELECT COUNT(*) AS total FROM enfermagem_chamados WHERE status = 'finalizado' AND finalizado_em >= %s",
-            (hoje_texto,),
+            "SELECT COUNT(*) AS total FROM enfermagem_chamados WHERE status = 'finalizado' AND finalizado_em >= %s"
+            + filtro_andar_sql,
+            (hoje_texto,) + filtro_andar_param,
         )
         total_finalizados_hoje = cursor.fetchone()["total"]
 
@@ -579,9 +613,10 @@ def metricas():
         por_prioridade[c["prioridade"]] = por_prioridade.get(c["prioridade"], 0) + 1
         por_andar[c["andar"]] = por_andar.get(c["andar"], 0) + 1
 
+    andares_visiveis = andares_visiveis_sessao()
     por_andar_prioridade = {
         nome: {"critica": 0, "media": 0, "baixa": 0}
-        for nome in ANDARES if not request.args.get("andar") or nome == request.args.get("andar")
+        for nome in andares_visiveis if not request.args.get("andar") or nome == request.args.get("andar")
     }
     for c in serializados:
         faixas = por_andar_prioridade.setdefault(c["andar"], {"critica": 0, "media": 0, "baixa": 0})
@@ -659,13 +694,13 @@ def opcoes():
 
 
 @api_bp.route("/leitos", methods=["GET"])
-@login_requerido
+@permissao_configuracoes_requerida
 def listar_leitos_admin():
     return jsonify({"andares": listar_leitos()})
 
 
 @api_bp.route("/leitos/status", methods=["POST"])
-@login_requerido
+@permissao_configuracoes_requerida
 def definir_status_leito_admin():
     dados = request.get_json(silent=True) or {}
     andar = (dados.get("andar") or "").strip()
@@ -685,7 +720,7 @@ def _url_acesso_paciente(token, andar=None, leito=None):
 
 
 @api_bp.route("/acesso", methods=["GET"])
-@login_requerido
+@permissao_configuracoes_requerida
 def acesso_paciente_info():
     andar = (request.args.get("andar") or "").strip()
     leito = (request.args.get("leito") or "").strip()
@@ -707,7 +742,7 @@ def acesso_paciente_status():
 
 
 @api_bp.route("/acesso/leitos", methods=["GET"])
-@login_requerido
+@permissao_configuracoes_requerida
 def acesso_leitos():
     liberados = status_leitos()
     andares = [
@@ -726,7 +761,7 @@ def acesso_leitos():
 
 
 @api_bp.route("/acesso/expirar", methods=["POST"])
-@login_requerido
+@permissao_configuracoes_requerida
 def expirar_acesso_leito():
     dados = request.get_json(silent=True) or {}
     andar = (dados.get("andar") or "").strip()
@@ -737,7 +772,7 @@ def expirar_acesso_leito():
 
 
 @api_bp.route("/acesso/expirar-todos", methods=["POST"])
-@login_requerido
+@permissao_configuracoes_requerida
 def expirar_acesso_todos():
     expirar_todos()
     return jsonify({"expirado": True})

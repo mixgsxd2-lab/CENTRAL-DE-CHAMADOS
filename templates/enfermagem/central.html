@@ -3,19 +3,19 @@
 
 {% block conteudo %}
 <div class="app-admin">
-  <header class="topo-admin">
-    <div class="marca-admin">
-      <img src="{{ url_for('static', filename='img/hotelaria-logo-icon.png') }}" alt="Hospital Rio Grande" class="selo-admin">
-      <div class="titulos-admin">
-        <h1>Central de Enfermagem</h1>
-        <span>Hospital Rio Grande</span>
-      </div>
-    </div>
-    {% set pagina_ativa = 'central' %}
-    {% include "enfermagem/_nav_admin.html" %}
-  </header>
+  {% set pagina_ativa = 'central' %}
+  {% set titulo_header = 'Central de Enfermagem' %}
+  {% include "enfermagem/_header_admin.html" %}
 
   <div class="pagina-admin">
+    <div class="faixa-boas-vindas">
+      <div>
+        <span class="saudacao-turno" data-saudacao-turno>Olá</span>
+        <h2>Painel de Atendimento{% if enfermagem_andares_restritos %} · {{ enfermagem_andares_restritos|join(', ') }}{% endif %}</h2>
+        <p>Acompanhe e acolha as solicitações dos leitos em tempo real.</p>
+      </div>
+    </div>
+
     <div class="grade-stats-central" id="gradeStats">
       <div class="stat-central"><span class="valor" id="statPendentes">0</span><span class="rotulo">Pendentes</span></div>
       <div class="stat-central acento-atencao"><span class="valor" id="statEmAtendimento">0</span><span class="rotulo">Em atendimento</span></div>
@@ -54,7 +54,7 @@
           <label for="filtroBusca">Buscar</label>
           <input type="text" id="filtroBusca" placeholder="Leito, categoria, detalhe...">
         </div>
-        <div class="campo-filtro">
+        <div class="campo-filtro"{% if andares|length <= 1 %} hidden{% endif %}>
           <label for="filtroAndar">Andar</label>
           <select id="filtroAndar">
             <option value="">Todos os andares</option>

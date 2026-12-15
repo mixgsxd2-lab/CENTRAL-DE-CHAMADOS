@@ -263,6 +263,254 @@ window.HRG = (function () {
     };
   }
 
+  // ------------------------------------------------------------------
+  // Menu de usuário no Header (dropdown acessível: clique fora / Esc)
+  // ------------------------------------------------------------------
+  function inicializarMenuUsuario() {
+    const menus = document.querySelectorAll("[data-menu-usuario]");
+    if (!menus.length) return;
+
+    function fecharTodos() {
+      menus.forEach((menu) => {
+        const trigger = menu.querySelector(".usuario-trigger");
+        const dropdown = menu.querySelector(".usuario-dropdown");
+        if (trigger) trigger.setAttribute("aria-expanded", "false");
+        if (dropdown) dropdown.hidden = true;
+      });
+    }
+
+    menus.forEach((menu) => {
+      const trigger = menu.querySelector(".usuario-trigger");
+      const dropdown = menu.querySelector(".usuario-dropdown");
+      if (!trigger || !dropdown) return;
+
+      trigger.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const abrir = dropdown.hidden;
+        fecharTodos();
+        dropdown.hidden = !abrir;
+        trigger.setAttribute("aria-expanded", String(abrir));
+      });
+    });
+
+    document.addEventListener("click", (ev) => {
+      if (!ev.target.closest("[data-menu-usuario]")) fecharTodos();
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") fecharTodos();
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // PWA: registra o Service Worker e liga o botão "Instalar aplicativo"
+  // quando o navegador disponibiliza `beforeinstallprompt`.
+  // ------------------------------------------------------------------
+  function inicializarPWA() {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    }
+
+    let eventoInstalacao = null;
+    const botoes = () => document.querySelectorAll("[data-instalar-pwa]");
+    const containers = () => document.querySelectorAll("[data-instalar-pwa-container]");
+
+    function atualizarVisibilidade(mostrar) {
+      botoes().forEach((b) => { b.hidden = !mostrar; });
+      containers().forEach((c) => { c.hidden = !mostrar; });
+    }
+
+    window.addEventListener("beforeinstallprompt", (ev) => {
+      ev.preventDefault();
+      eventoInstalacao = ev;
+      atualizarVisibilidade(true);
+    });
+
+    window.addEventListener("appinstalled", () => {
+      eventoInstalacao = null;
+      atualizarVisibilidade(false);
+    });
+
+    document.addEventListener("click", async (ev) => {
+      const botao = ev.target.closest("[data-instalar-pwa]");
+      if (!botao || !eventoInstalacao) return;
+      eventoInstalacao.prompt();
+      try {
+        await eventoInstalacao.userChoice;
+      } catch (e) {}
+      eventoInstalacao = null;
+      atualizarVisibilidade(false);
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Sidebar responsiva (mobile/tablet) + saudação acolhedora por turno
+  // ------------------------------------------------------------------
+  function inicializarSidebarMobile() {
+    const sidebar = document.querySelector("[data-sidebar]");
+    const backdrop = document.querySelector(".sidebar-backdrop");
+    const botoesAbrir = document.querySelectorAll("[data-abrir-sidebar]");
+    const botoesFechar = document.querySelectorAll("[data-fechar-sidebar]");
+    if (!sidebar) return;
+
+    function definirAberta(abrir) {
+      sidebar.classList.toggle("aberta", abrir);
+      if (backdrop) backdrop.hidden = !abrir;
+      botoesAbrir.forEach((b) => b.setAttribute("aria-expanded", String(abrir)));
+    }
+
+    botoesAbrir.forEach((b) => b.addEventListener("click", () => definirAberta(!sidebar.classList.contains("aberta"))));
+    botoesFechar.forEach((b) => b.addEventListener("click", () => definirAberta(false)));
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && sidebar.classList.contains("aberta")) definirAberta(false);
+    });
+  }
+
+  function inicializarSidebarDesktop() {
+    const app = document.querySelector(".app-admin");
+    const botao = document.querySelector("[data-colapsar-sidebar]");
+    if (!app || !botao) return;
+
+    const CHAVE = "hrg_sidebar_colapsada";
+    function aplicar(colapsada) {
+      app.classList.toggle("sidebar-colapsada", colapsada);
+      botao.setAttribute("aria-expanded", String(!colapsada));
+      botao.title = colapsada ? "Expandir menu" : "Recolher menu";
+      botao.setAttribute("aria-label", colapsada ? "Expandir menu" : "Recolher menu");
+    }
+
+    try {
+      if (localStorage.getItem(CHAVE) === "1") aplicar(true);
+    } catch (e) {}
+
+    botao.addEventListener("click", () => {
+      const novoEstado = !app.classList.contains("sidebar-colapsada");
+      aplicar(novoEstado);
+      try { localStorage.setItem(CHAVE, novoEstado ? "1" : "0"); } catch (e) {}
+    });
+  }
+
+  function inicializarSaudacaoTurno() {
+    const els = document.querySelectorAll("[data-saudacao-turno]");
+    if (!els.length) return;
+    const hora = new Date().getHours();
+    const saudacao = hora < 12 ? "Bom dia" : (hora < 18 ? "Boa tarde" : "Boa noite");
+    els.forEach((el) => { el.textContent = saudacao; });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      inicializarMenuUsuario();
+      inicializarSidebarMobile();
+      inicializarSidebarDesktop();
+      inicializarSaudacaoTurno();
+      inicializarPWA();
+    });
+  } else {
+    inicializarMenuUsuario();
+    inicializarSidebarMobile();
+    inicializarSidebarDesktop();
+    inicializarSaudacaoTurno();
+    inicializarPWA();
+  }
+
+  // ------------------------------------------------------------------
+  // Componentes visuais compartilhados: profissional responsável + linha do tempo
+  // ------------------------------------------------------------------
+  function cartaoProfissionalPacienteHtml(c, opcoes) {
+    if (!c || !c.profissional_paciente) return "";
+    const cfg = opcoes || {};
+    const equipe = cfg.equipe || "Equipe";
+    const objeto = cfg.objeto || "atendimento";
+    const horaInicio = cfg.horaInicio || "";
+    const finalizado = c.status === "finalizado";
+    const iniciais = escapeHtml(c.profissional_iniciais || "EQ");
+    const nome = escapeHtml(c.profissional_paciente);
+
+    if (finalizado) {
+      return `
+        <div class="cartao-profissional-paciente concluido">
+          <span class="prof-avatar">${iniciais}</span>
+          <div class="prof-texto">
+            <strong>Atendimento realizado por ${nome}</strong>
+            <span>${escapeHtml(equipe)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const desdeTexto = horaInicio ? ` · desde às ${escapeHtml(horaInicio)}` : "";
+    return `
+      <div class="cartao-profissional-paciente ativo">
+        <span class="prof-avatar">${iniciais}</span>
+        <div class="prof-texto">
+          <div class="prof-badge-ativo"><span class="prof-pulso"></span> Em atendimento</div>
+          <strong>${nome} assumiu o seu ${escapeHtml(objeto)}</strong>
+          <span>${escapeHtml(equipe)}${desdeTexto}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function chipResponsavelHtml(c) {
+    if (!c || !c.profissional_responsavel) return "";
+    const iniciais = escapeHtml(c.profissional_iniciais || "EQ");
+    const nome = escapeHtml(c.profissional_responsavel);
+    return `<span class="chip-responsavel" title="Responsável: ${nome}"><span class="chip-responsavel-avatar">${iniciais}</span><span class="chip-responsavel-nome">${nome}</span></span>`;
+  }
+
+  function blocoResponsavelModalHtml(c, area) {
+    if (!c || !c.profissional_responsavel) return "";
+    const iniciais = escapeHtml(c.profissional_iniciais || "EQ");
+    const nome = escapeHtml(c.profissional_responsavel);
+    return `
+      <div class="bloco-responsavel-modal">
+        <span class="prof-avatar prof-avatar-sm">${iniciais}</span>
+        <div class="bloco-responsavel-meta">
+          <span class="bloco-responsavel-rotulo">Responsável pelo atendimento</span>
+          <strong>${nome}</strong>
+        </div>
+        ${area ? `<span class="bloco-responsavel-area">${escapeHtml(area)}</span>` : ""}
+      </div>
+    `;
+  }
+
+  function linhaDoTempoModalHtml(dados) {
+    const aberto = dados.criadoEm || "—";
+    const assumido = dados.assumidoEm || null;
+    const finalizado = dados.finalizadoEm || null;
+    const responsavel = dados.responsavel ? ` · ${escapeHtml(dados.responsavel)}` : "";
+
+    const estadoAssumido = finalizado ? "concluido" : (assumido ? "ativo" : "pendente");
+    const estadoFinalizado = finalizado ? "concluido" : "pendente";
+
+    return `
+      <div class="mini-timeline" aria-label="Linha do tempo do chamado">
+        <div class="tl-passo concluido">
+          <span class="tl-ponto"></span>
+          <div class="tl-corpo">
+            <span class="tl-titulo">Aberto</span>
+            <span class="tl-hora">${escapeHtml(aberto)}</span>
+          </div>
+        </div>
+        <div class="tl-passo ${estadoAssumido}">
+          <span class="tl-ponto"></span>
+          <div class="tl-corpo">
+            <span class="tl-titulo">Assumido${assumido ? responsavel : ""}</span>
+            <span class="tl-hora">${assumido ? escapeHtml(assumido) : "Aguardando equipe"}</span>
+          </div>
+        </div>
+        <div class="tl-passo ${estadoFinalizado}">
+          <span class="tl-ponto"></span>
+          <div class="tl-corpo">
+            <span class="tl-titulo">Finalizado</span>
+            <span class="tl-hora">${finalizado ? escapeHtml(finalizado) : "Em aberto"}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   return {
     escapeHtml,
     formatarMinutos,
@@ -276,5 +524,9 @@ window.HRG = (function () {
     comBotaoTravado,
     tocarAlertaNovoChamado,
     criarDetectorDeNovosChamados,
+    cartaoProfissionalPacienteHtml,
+    chipResponsavelHtml,
+    blocoResponsavelModalHtml,
+    linhaDoTempoModalHtml,
   };
 })();

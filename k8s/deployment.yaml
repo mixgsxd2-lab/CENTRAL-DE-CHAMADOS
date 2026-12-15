@@ -35,7 +35,7 @@ spec:
       containers:
         - name: application
           # Tag imutável publicada no ECR compartilhado da Central de Serviços.
-          image: 911107441482.dkr.ecr.sa-east-1.amazonaws.com/centralservicos-frontend:central-chamados-2026-12-02-1
+          image: 911107441482.dkr.ecr.sa-east-1.amazonaws.com/centralservicos-frontend:central-chamados-2026-12-14-2
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -45,6 +45,8 @@ spec:
             - {name: FLASK_DEBUG, value: "0"}
             - {name: SESSION_COOKIE_SECURE, value: "1"}
             - {name: DADOS_DEMO, value: "0"}
+            - {name: AUTH_API_URL, value: "http://centralservicos-api.prd-central-servicos.svc.cluster.local"}
+            - {name: AUTH_API_HOST, value: "central.hospitalriogrande.com.br"}
             # As variáveis PG* são lidas pelo psycopg2/libpq. Referencie as
             # chaves individualmente; DATABASE_URL existe no Secret do gestor,
             # mas não é usada pela aplicação e não precisa ir para o container.
