@@ -1126,11 +1126,11 @@ svg {
   color: var(--primaria);
 }
 
-/* Header moderno (3 zonas: marca, navegação segmentada, perfil do usuário) */
+/* Header moderno (3 zonas fluidas: marca à esquerda, navegação centralizada, perfil à direita) */
 .topo-admin.topo-moderno {
   display: block;
-  padding: 0 24px;
-  background: rgba(255, 255, 255, 0.92);
+  padding: 0 32px;
+  background: rgba(255, 255, 255, 0.94);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid rgba(15, 23, 42, 0.08);
@@ -1141,13 +1141,13 @@ svg {
 }
 
 .topo-interno {
-  max-width: 1200px;
-  min-height: 68px;
-  margin: 0 auto;
+  width: 100%;
+  min-height: 70px;
+  margin: 0;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 16px;
+  gap: 24px;
   padding: 10px 0;
 }
 
@@ -1156,13 +1156,13 @@ svg {
   text-decoration: none;
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   min-width: 0;
 }
 
 .marca-link .selo-admin {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
 }
 
@@ -1178,7 +1178,7 @@ svg {
 }
 
 .topo-moderno .titulos-admin h1 {
-  font-size: 1.04rem;
+  font-size: 1.12rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -1188,7 +1188,7 @@ svg {
 
 .topo-moderno .subtitulo-marca {
   display: block;
-  font-size: 0.65rem;
+  font-size: 0.67rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   color: var(--texto-suave);
@@ -1199,11 +1199,11 @@ svg {
 .selo-escopo {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: var(--primaria-clara);
   color: var(--primaria);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1214,7 +1214,7 @@ svg {
   justify-self: center;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   padding: 4px;
   background: #f1f5f9;
   border: 1px solid rgba(15, 23, 42, 0.05);
@@ -1222,14 +1222,14 @@ svg {
 }
 
 .nav-admin.nav-trilha a {
-  min-height: 36px;
+  min-height: 38px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 14px;
+  gap: 8px;
+  padding: 7px 18px;
   border-radius: 9px;
   font-weight: 600;
-  font-size: 0.86rem;
+  font-size: 0.89rem;
   color: var(--texto-suave);
   text-decoration: none;
   transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
@@ -1237,8 +1237,8 @@ svg {
 }
 
 .nav-admin.nav-trilha a svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   opacity: 0.78;
 }
@@ -1267,7 +1267,7 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 10px 4px 4px;
+  padding: 5px 14px 5px 5px;
   background: var(--branco);
   border: 1px solid var(--borda);
   border-radius: 999px;
@@ -1275,7 +1275,7 @@ svg {
   color: var(--texto);
   font-family: inherit;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-  max-width: 240px;
+  max-width: 280px;
 }
 
 .usuario-trigger:hover,
@@ -1315,23 +1315,23 @@ svg {
 }
 
 .usuario-nome-btn {
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: var(--texto);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 145px;
+  max-width: 180px;
 }
 
 .usuario-papel-btn {
-  font-size: 0.68rem;
+  font-size: 0.69rem;
   font-weight: 600;
   color: var(--texto-suave);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 145px;
+  max-width: 180px;
   margin-top: 1px;
 }
 
@@ -1781,9 +1781,10 @@ svg {
 
 .pagina-admin,
 .pagina {
-  max-width: 1200px;
+  width: 100%;
+  max-width: 1520px;
   margin: 0 auto;
-  padding: 24px 24px 60px;
+  padding: 24px 32px 60px;
 }
 
 .cabecalho-pagina {
