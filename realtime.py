@@ -14,7 +14,7 @@ import json
 import queue
 import threading
 
-from flask import Response, stream_with_context
+from flask import Response
 
 HEARTBEAT_SEGUNDOS = 25
 TAMANHO_FILA_CLIENTE = 32
@@ -139,7 +139,7 @@ def stream_sse(canais, filtro=None, heartbeat_seg=HEARTBEAT_SEGUNDOS):
             broker.desinscrever(assinante)
 
     resposta = Response(
-        stream_with_context(gerador()),
+        gerador(),
         mimetype="text/event-stream; charset=utf-8",
     )
     resposta.headers["Cache-Control"] = "no-cache, no-transform"
