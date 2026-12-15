@@ -5,7 +5,7 @@ from datetime import timedelta
 from functools import wraps
 
 from flask import (
-    Blueprint, abort, current_app, render_template, request, redirect, url_for,
+    Blueprint, abort, current_app, g, render_template, request, redirect, url_for,
     session, jsonify, flash,
 )
 
@@ -218,7 +218,28 @@ def _chamado_completo_dict(chamado_id):
     nao_lida = any(m["remetente"] == "paciente" and not m["lida_central"] for m in mensagens)
     return chamado_to_dict(row, mensagens=mensagens, avaliacao_row=avaliacao_row, nao_lida=nao_lida)
 
+from enfermagem.acesso import acesso_atual
+from enfermagem.auth import acesso_paciente_requerido
+from enfermagem.leitos import leito_ativo
+
+
+def _payload_para_paciente(payload):
+    copia = dict(payload)
+    copia.pop("profissional_responsavel", None)
+    return copia
+
+
+def _paciente_dono_hotelaria(andar, leito):
+    acesso = acesso_atual()
+    if acesso is None:
+        return False
+    if acesso["leito"] != leito:
+        return False
+    return not andar or acesso["andar"] == andar
+
+
 @hotelaria_api.route("/chamados", methods=["POST"])
+@acesso_paciente_requerido
 def api_criar_chamado():
     dados = request.get_json(silent=True) or {}
     andar = (dados.get("andar") or "").strip()
@@ -228,6 +249,10 @@ def api_criar_chamado():
 
     if not andar or not leito or not leito_valido(andar, leito):
         return jsonify({"erro": "Informe o andar e o leito corretamente."}), 400
+    if (andar, leito) != (g.acesso_paciente["andar"], g.acesso_paciente["leito"]):
+        return jsonify({"erro": "Escaneie o QR Code do seu leito para abrir um chamado."}), 403
+    if not leito_ativo(andar, leito):
+        return jsonify({"erro": "Este leito está desativado no momento."}), 400
     if servico not in SERVICOS or servico == "outros":
         return jsonify({"erro": "Serviço inválido."}), 400
     if not descricao:
@@ -236,34 +261,53 @@ def api_criar_chamado():
         return jsonify({"erro": f"Descrição muito longa (máx. {MAX_DESCRICAO} caracteres)."}), 400
 
     chamado = criar_chamado_hotelaria(leito, servico, descricao, origem="hotelaria", andar=andar)
-    return jsonify(chamado), 201
+    return jsonify(_payload_para_paciente(chamado)), 201
 
 
 @hotelaria_api.route("/chamados/<int:chamado_id>", methods=["GET"])
 def api_obter_chamado(chamado_id):
     dados = _chamado_completo_dict(chamado_id)
-    if session.get("hotelaria_logado") and not pode_acessar_andar(dados.get("andar")):
-        from enfermagem.acesso import acesso_atual
-        acesso = acesso_atual()
-        if acesso is None or (acesso["andar"], acesso["leito"]) != (dados.get("andar"), dados.get("leito")):
+    if session.get("hotelaria_logado"):
+        if pode_acessar_andar(dados.get("andar")):
+            return jsonify(dados)
+        if not _paciente_dono_hotelaria(dados.get("andar"), dados.get("leito")):
             return jsonify({"erro": "Sem permissão para visualizar chamados deste andar."}), 403
-    return jsonify(dados)
+        return jsonify(_payload_para_paciente(dados))
+
+    if not _paciente_dono_hotelaria(dados.get("andar"), dados.get("leito")):
+        return jsonify({
+            "erro": "Acesso restrito ao leito deste chamado.",
+            "acesso_expirado": acesso_atual() is None,
+        }), 403
+    return jsonify(_payload_para_paciente(dados))
 
 
 @hotelaria_api.route("/chamados/leito/<leito>", methods=["GET"])
 def api_chamados_por_leito(leito):
     db = get_db()
-    andares_permitidos = andares_permitidos_sessao() if session.get("hotelaria_logado") else None
+    if session.get("hotelaria_logado"):
+        andares_permitidos = andares_permitidos_sessao()
+        with db.cursor() as cursor:
+            if andares_permitidos is not None:
+                cursor.execute(
+                    "SELECT * FROM hotelaria_chamados WHERE leito = %s AND andar = ANY(%s) ORDER BY criado_em DESC LIMIT 20",
+                    (leito, andares_permitidos),
+                )
+            else:
+                cursor.execute("SELECT * FROM hotelaria_chamados WHERE leito = %s ORDER BY criado_em DESC LIMIT 20", (leito,))
+            linhas = cursor.fetchall()
+        return jsonify([chamado_to_dict(r) for r in linhas])
+
+    acesso = acesso_atual()
+    if acesso is None or acesso["leito"] != leito:
+        return jsonify({"erro": "Acesso restrito ao seu leito.", "acesso_expirado": acesso is None}), 403
     with db.cursor() as cursor:
-        if andares_permitidos is not None:
-            cursor.execute(
-                "SELECT * FROM hotelaria_chamados WHERE leito = %s AND andar = ANY(%s) ORDER BY criado_em DESC LIMIT 20",
-                (leito, andares_permitidos),
-            )
-        else:
-            cursor.execute("SELECT * FROM hotelaria_chamados WHERE leito = %s ORDER BY criado_em DESC LIMIT 20", (leito,))
+        cursor.execute(
+            "SELECT * FROM hotelaria_chamados WHERE leito = %s AND (andar = %s OR andar IS NULL) ORDER BY criado_em DESC LIMIT 20",
+            (leito, acesso["andar"]),
+        )
         linhas = cursor.fetchall()
-    return jsonify([chamado_to_dict(r) for r in linhas])
+    return jsonify([_payload_para_paciente(chamado_to_dict(r)) for r in linhas])
 
 
 @hotelaria_api.route("/chamados/<int:chamado_id>/mensagens", methods=["POST"])
@@ -280,6 +324,9 @@ def api_enviar_mensagem(chamado_id):
             return jsonify({"erro": "Login necessário."}), 401
         if not pode_acessar_andar(row.get("andar")):
             return jsonify({"erro": "Sem permissão para operar chamados deste andar."}), 403
+    else:
+        if not _paciente_dono_hotelaria(row.get("andar"), row.get("leito")):
+            return jsonify({"erro": "Acesso restrito ao leito deste chamado.", "acesso_expirado": acesso_atual() is None}), 403
     if not texto:
         return jsonify({"erro": "Mensagem vazia."}), 400
     if len(texto) > MAX_MENSAGEM:
@@ -295,12 +342,16 @@ def api_enviar_mensagem(chamado_id):
         )
     db.commit()
     notificar_hotelaria("mensagem", chamado_id=chamado_id, andar=row.get("andar"))
-    return jsonify(_chamado_completo_dict(chamado_id)), 201
+    payload = _chamado_completo_dict(chamado_id)
+    return jsonify(_payload_para_paciente(payload) if remetente == "paciente" else payload), 201
 
 
 @hotelaria_api.route("/chamados/<int:chamado_id>/confirmar", methods=["POST"])
+@acesso_paciente_requerido
 def api_confirmar_resolucao(chamado_id):
     row = _buscar_chamado_ou_404(chamado_id)
+    if not _paciente_dono_hotelaria(row.get("andar"), row.get("leito")):
+        return jsonify({"erro": "Este chamado pertence a outro leito."}), 403
     dados = request.get_json(silent=True) or {}
     resolvido = dados.get("resolvido")
 
@@ -315,12 +366,15 @@ def api_confirmar_resolucao(chamado_id):
         cursor.execute("UPDATE hotelaria_chamados SET confirmacao_resolucao = %s WHERE id = %s", (novo_valor, chamado_id))
     db.commit()
     notificar_hotelaria("confirmacao", chamado_id=chamado_id, andar=row.get("andar"))
-    return jsonify(_chamado_completo_dict(chamado_id))
+    return jsonify(_payload_para_paciente(_chamado_completo_dict(chamado_id)))
 
 
 @hotelaria_api.route("/chamados/<int:chamado_id>/avaliacao", methods=["POST"])
+@acesso_paciente_requerido
 def api_criar_avaliacao(chamado_id):
     row = _buscar_chamado_ou_404(chamado_id)
+    if not _paciente_dono_hotelaria(row.get("andar"), row.get("leito")):
+        return jsonify({"erro": "Este chamado pertence a outro leito."}), 403
     dados = request.get_json(silent=True) or {}
     try:
         estrelas = int(dados.get("estrelas"))
@@ -734,11 +788,9 @@ def eventos_hotelaria():
 @hotelaria_api.route("/chamados/<int:chamado_id>/eventos", methods=["GET"])
 def eventos_chamado_hotelaria(chamado_id):
     row = _buscar_chamado_ou_404(chamado_id)
-    if session.get("hotelaria_logado") and not pode_acessar_andar(row.get("andar")):
-        from enfermagem.acesso import acesso_atual
-        acesso = acesso_atual()
-        if acesso is None or (acesso["andar"], acesso["leito"]) != (row.get("andar"), row.get("leito")):
-            return jsonify({"erro": "Sem permissão para acompanhar chamados deste andar."}), 403
+    autorizado_equipe = session.get("hotelaria_logado") and pode_acessar_andar(row.get("andar"))
+    if not autorizado_equipe and not _paciente_dono_hotelaria(row.get("andar"), row.get("leito")):
+        return jsonify({"erro": "Sem permissão para acompanhar este chamado."}), 403
     return stream_sse([f"hotelaria:chamado:{chamado_id}"])
 
 

@@ -130,10 +130,12 @@ def acompanhar_hotelaria(chamado_id):
     antiga tela /hotelaria/paciente."""
     db = get_db()
     with db.cursor() as cursor:
-        cursor.execute("SELECT id FROM hotelaria_chamados WHERE id = %s", (chamado_id,))
+        cursor.execute("SELECT id, andar, leito FROM hotelaria_chamados WHERE id = %s", (chamado_id,))
         row = cursor.fetchone()
     if row is None:
         abort(404, description="Chamado não encontrado.")
+    if row["leito"] != g.acesso_paciente["leito"] or (row["andar"] and row["andar"] != g.acesso_paciente["andar"]):
+        return render_template("erro.html", codigo=403, mensagem="Este chamado pertence a outro leito."), 403
     return _sem_cache(render_template("enfermagem/acompanhar_hotelaria.html", chamado_id=chamado_id))
 
 
@@ -142,10 +144,12 @@ def acompanhar_hotelaria(chamado_id):
 def acompanhar(chamado_id):
     db = get_db()
     with db.cursor() as cursor:
-        cursor.execute("SELECT id FROM enfermagem_chamados WHERE id = %s", (chamado_id,))
+        cursor.execute("SELECT id, andar, leito FROM enfermagem_chamados WHERE id = %s", (chamado_id,))
         row = cursor.fetchone()
     if row is None:
         abort(404, description="Chamado não encontrado.")
+    if (row["andar"], row["leito"]) != (g.acesso_paciente["andar"], g.acesso_paciente["leito"]):
+        return render_template("erro.html", codigo=403, mensagem="Este chamado pertence a outro leito."), 403
     return _sem_cache(render_template("enfermagem/acompanhar.html", chamado_id=chamado_id))
 
 

@@ -367,14 +367,37 @@ def listar_chamados():
     return resposta
 
 
+def _payload_para_paciente(payload):
+    """Remove o nome completo do profissional em respostas voltadas ao paciente,
+    mantendo apenas Primeiro nome + inicial (`profissional_paciente`)."""
+    copia = dict(payload)
+    copia.pop("profissional_responsavel", None)
+    return copia
+
+
+def _paciente_dono(andar, leito):
+    acesso = acesso_atual()
+    if acesso is None:
+        return False
+    return (acesso["andar"], acesso["leito"]) == (andar, leito)
+
+
 @api_bp.route("/chamados/<int:chamado_id>", methods=["GET"])
 def detalhe_chamado(chamado_id):
     chamado = _buscar_ou_404(chamado_id)
-    if session.get("enfermagem_logado") and not pode_acessar_andar(chamado.andar):
-        acesso = acesso_atual()
-        if acesso is None or (acesso["andar"], acesso["leito"]) != (chamado.andar, chamado.leito):
+    if session.get("enfermagem_logado"):
+        if pode_acessar_andar(chamado.andar):
+            return jsonify(chamado_to_dict(chamado))
+        if not _paciente_dono(chamado.andar, chamado.leito):
             return jsonify({"erro": "Sem permissão para visualizar chamados deste andar."}), 403
-    return jsonify(chamado_to_dict(chamado))
+        return jsonify(_payload_para_paciente(chamado_to_dict(chamado)))
+
+    if not _paciente_dono(chamado.andar, chamado.leito):
+        return jsonify({
+            "erro": "Acesso restrito ao leito deste chamado.",
+            "acesso_expirado": acesso_atual() is None,
+        }), 403
+    return jsonify(_payload_para_paciente(chamado_to_dict(chamado)))
 
 
 def _transicao_atomica(chamado_id, status_esperado, novo_status, campos_extra):
@@ -446,8 +469,11 @@ def finalizar_chamado(chamado_id):
 
 
 @api_bp.route("/chamados/<int:chamado_id>/avaliar", methods=["POST"])
+@acesso_paciente_requerido
 def avaliar_chamado(chamado_id):
     chamado = _buscar_ou_404(chamado_id)
+    if (chamado.andar, chamado.leito) != (g.acesso_paciente["andar"], g.acesso_paciente["leito"]):
+        return jsonify({"erro": "Este chamado pertence a outro leito."}), 403
     if chamado.status != STATUS_FINALIZADO:
         return jsonify({"erro": "Só é possível avaliar um chamado já finalizado."}), 409
     if chamado.avaliacao is not None:
@@ -479,7 +505,7 @@ def avaliar_chamado(chamado_id):
 
     chamado = _buscar_ou_404(chamado_id)
     notificar_enfermagem("avaliado", chamado_id=chamado_id, andar=chamado.andar)
-    return jsonify(chamado_to_dict(chamado))
+    return jsonify(_payload_para_paciente(chamado_to_dict(chamado)))
 
 
 @api_bp.route("/tv", methods=["GET"])
@@ -811,10 +837,9 @@ def eventos_enfermagem():
 @api_bp.route("/chamados/<int:chamado_id>/eventos", methods=["GET"])
 def eventos_chamado_enfermagem(chamado_id):
     chamado = _buscar_ou_404(chamado_id)
-    if session.get("enfermagem_logado") and not pode_acessar_andar(chamado.andar):
-        acesso = acesso_atual()
-        if acesso is None or (acesso["andar"], acesso["leito"]) != (chamado.andar, chamado.leito):
-            return jsonify({"erro": "Sem permissão para acompanhar chamados deste andar."}), 403
+    autorizado_equipe = session.get("enfermagem_logado") and pode_acessar_andar(chamado.andar)
+    if not autorizado_equipe and not _paciente_dono(chamado.andar, chamado.leito):
+        return jsonify({"erro": "Sem permissão para acompanhar este chamado."}), 403
     return stream_sse([f"enfermagem:chamado:{chamado_id}"])
 
 
