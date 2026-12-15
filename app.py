@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import logging
+import mimetypes
 import os
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
@@ -15,6 +16,7 @@ logging.basicConfig(
 
 
 def create_app():
+    mimetypes.add_type("font/woff2", ".woff2")
     app = Flask(__name__)
     app.config.from_object(Config)
     app.json.ensure_ascii = False
