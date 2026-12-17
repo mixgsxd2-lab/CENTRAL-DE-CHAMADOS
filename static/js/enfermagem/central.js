@@ -44,7 +44,14 @@
   // servidor pedimos a lista já sem finalizados (`status_ativos=1`).
   const filtros = { status: "", prioridade: "", status_ativos: "1" };
   let chamadoAbertoId = null;
+  let atribuicaoAberta = false;
+  let rascunhoProfissional = "";
   let ultimaListaConhecida = [];
+  const usuarioLogadoNome = (modalChamado && modalChamado.dataset.usuarioNome || "").trim();
+  const usuarioLogadoOrigem = (modalChamado && modalChamado.dataset.usuarioOrigem || "").trim();
+  const podeSugerirProprioNome = Boolean(
+    usuarioLogadoOrigem === "api_central" && usuarioLogadoNome && !usuarioLogadoNome.includes("@")
+  );
   const detectorLista = HRG.criarDetectorDeMudanca();
   // Detecta chegada de chamados novos a partir da fila completa (sem
   // filtro) do /tv — assim, trocar os filtros da lista abaixo nunca soa o
@@ -154,6 +161,10 @@
   // Modal (detalhe + ações)
   // ---------------------------------------------------------------------
   function abrirModal(id, chamadosConhecidos) {
+    if (chamadoAbertoId !== id) {
+      atribuicaoAberta = false;
+      rascunhoProfissional = "";
+    }
     chamadoAbertoId = id;
     fundoModal.classList.add("aberto");
     const chamado = (chamadosConhecidos || []).find((c) => c.id === id);
@@ -161,17 +172,67 @@
   }
 
   function fecharModal() {
+    clearInterval(timerFinalizar);
     fundoModal.classList.remove("aberto");
     chamadoAbertoId = null;
+    atribuicaoAberta = false;
+    rascunhoProfissional = "";
+  }
+
+  function blocoAtribuicaoHtml() {
+    const atalhoProprio = podeSugerirProprioNome
+      ? `<button type="button" class="atalho-eu-mesmo" id="botaoUsarMeuNome">Assumir em meu nome (${escapeHtml(usuarioLogadoNome)})</button>`
+      : "";
+    return `
+      <form class="bloco-atribuicao-manual surgir" id="formAtribuirProfissional" novalidate>
+        <label class="rotulo-atribuicao-manual" for="inputProfissionalAtendimento">Quem irá atender este chamado?</label>
+        <input
+          type="text"
+          id="inputProfissionalAtendimento"
+          class="campo-atribuicao-input"
+          maxlength="120"
+          autocomplete="off"
+          placeholder="Nome do enfermeiro ou técnico de enfermagem"
+          value="${escapeHtml(rascunhoProfissional)}"
+          required
+        >
+        <span class="dica-atribuicao-manual">Ex.: Maria Silva. Este nome será registrado no chamado e exibido de forma abreviada ao paciente.</span>
+        ${atalhoProprio}
+        <div class="acoes-atribuicao-manual">
+          <button type="button" class="botao botao-fantasma" id="botaoCancelarAtribuicao">Cancelar</button>
+          <button type="submit" class="botao botao-primario" id="botaoConfirmarAssumir">Confirmar atendimento</button>
+        </div>
+      </form>
+    `;
   }
 
   function renderModal(c) {
+    if (c.status !== "pendente") {
+      atribuicaoAberta = false;
+      rascunhoProfissional = "";
+    } else if (atribuicaoAberta) {
+      // Se o profissional já está digitando o nome no campo de atribuição,
+      // evita reconstruir o DOM em atualizações SSE/relógio em segundo plano
+      // (atualiza apenas o selo de tempo de espera).
+      const inputAtivo = document.getElementById("inputProfissionalAtendimento");
+      if (inputAtivo && modalChamado.dataset.chamadoId === String(c.id)) {
+        const esperaEl = document.getElementById("modalTempoEsperaValor");
+        if (esperaEl) esperaEl.innerHTML = seloTempoEspera(c);
+        return;
+      }
+    }
+
+    modalChamado.dataset.chamadoId = String(c.id);
     const acoes = [];
     if (c.status === "pendente") {
-      acoes.push(`<button class="botao botao-primario botao-bloco" id="botaoAssumir">Assumir chamado</button>`);
+      if (atribuicaoAberta) {
+        acoes.push(blocoAtribuicaoHtml());
+      } else {
+        acoes.push(`<button type="button" class="botao botao-primario botao-bloco" id="botaoAssumir">Assumir chamado</button>`);
+      }
     }
     if (c.status === "em_atendimento") {
-      acoes.push(`<button class="botao botao-sucesso botao-bloco" id="botaoFinalizar">Finalizar atendimento</button>`);
+      acoes.push(`<button type="button" class="botao botao-sucesso botao-bloco" id="botaoFinalizar">Finalizar atendimento</button>`);
       acoes.push(`<p class="texto-suave" id="avisoTempoMinimo" style="margin:6px 0 0;font-size:.85rem;" hidden></p>`);
     }
 
@@ -196,7 +257,7 @@
         <div><b>Solicitação:</b> ${escapeHtml(c.categoria)} — ${escapeHtml(c.subcategoria)}</div>
         ${c.detalhe ? `<div><b>Detalhe:</b> ${escapeHtml(c.detalhe)}</div>` : ""}
         <div><b>Status:</b> ${escapeHtml(c.status_label)}</div>
-        <div><b>Tempo de espera:</b> ${seloTempoEspera(c)}</div>
+        <div><b>Tempo de espera:</b> <span id="modalTempoEsperaValor">${seloTempoEspera(c)}</span></div>
         ${c.tempo_atendimento_min != null ? `<div><b>Tempo de atendimento:</b> ${formatarMinutos(c.tempo_atendimento_min)}</div>` : ""}
         ${c.avaliacao != null ? `<div><b>Avaliação do paciente:</b> ${"★".repeat(c.avaliacao)}${"☆".repeat(5 - c.avaliacao)}</div>` : ""}
       </div>
@@ -205,7 +266,45 @@
 
     document.getElementById("botaoFecharModal").addEventListener("click", fecharModal);
     const btnAssumir = document.getElementById("botaoAssumir");
-    if (btnAssumir) btnAssumir.addEventListener("click", () => HRG.comBotaoTravado(btnAssumir, () => assumir(c.id)));
+    if (btnAssumir) {
+      btnAssumir.addEventListener("click", () => {
+        atribuicaoAberta = true;
+        renderModal(c);
+        const input = document.getElementById("inputProfissionalAtendimento");
+        if (input) input.focus();
+      });
+    }
+    const formAtribuir = document.getElementById("formAtribuirProfissional");
+    if (formAtribuir) {
+      const input = document.getElementById("inputProfissionalAtendimento");
+      const btnConfirmar = document.getElementById("botaoConfirmarAssumir");
+      const btnCancelar = document.getElementById("botaoCancelarAtribuicao");
+      const btnUsarMeuNome = document.getElementById("botaoUsarMeuNome");
+
+      input.addEventListener("input", () => { rascunhoProfissional = input.value; });
+      btnCancelar.addEventListener("click", () => {
+        atribuicaoAberta = false;
+        rascunhoProfissional = "";
+        renderModal(c);
+      });
+      if (btnUsarMeuNome) {
+        btnUsarMeuNome.addEventListener("click", () => {
+          input.value = usuarioLogadoNome;
+          rascunhoProfissional = usuarioLogadoNome;
+          input.focus();
+        });
+      }
+      formAtribuir.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const nome = (input.value || "").replace(/\s+/g, " ").trim();
+        if (nome.length < 2) {
+          HRG.toast("Informe o nome do profissional que irá atender o chamado.", "info");
+          input.focus();
+          return;
+        }
+        HRG.comBotaoTravado(btnConfirmar, () => assumir(c.id, nome));
+      });
+    }
     const btnFinalizar = document.getElementById("botaoFinalizar");
     if (btnFinalizar) {
       btnFinalizar.addEventListener("click", () => HRG.comBotaoTravado(btnFinalizar, () => finalizar(c.id)));
@@ -239,10 +338,16 @@
     if (restante > 0) timerFinalizar = setInterval(atualizar, 1000);
   }
 
-  async function assumir(id) {
+  async function assumir(id, profissionalResponsavel) {
     try {
-      await HRG.fetchJSON(`/api/enfermagem/chamados/${id}/assumir`, { method: "POST" });
-      HRG.toast("Chamado assumido.", "sucesso");
+      const { dados } = await HRG.fetchJSON(`/api/enfermagem/chamados/${id}/assumir`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profissional_responsavel: profissionalResponsavel }),
+      });
+      atribuicaoAberta = false;
+      rascunhoProfissional = "";
+      HRG.toast(`Chamado atribuído a ${dados.profissional_responsavel || profissionalResponsavel}.`, "sucesso");
       await carregarTudo();
     } catch (err) {
       HRG.toast(err.message, "erro");

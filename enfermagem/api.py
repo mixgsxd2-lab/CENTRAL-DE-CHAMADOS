@@ -38,6 +38,7 @@ api_bp = Blueprint("enfermagem_api", __name__, url_prefix="/api/enfermagem")
 
 MAX_DETALHE = 280
 MAX_COMENTARIO = 300
+MAX_PROFISSIONAL = 120
 LIMITE_SEGURANCA_LISTAGEM = 500
 ORDEM_FAIXA = {"critica": 0, "media": 1, "baixa": 2}
 
@@ -426,7 +427,19 @@ def assumir_chamado(chamado_id):
     if chamado.status != STATUS_PENDENTE:
         return jsonify({"erro": "Este chamado já foi assumido por outro profissional ou não está mais pendente."}), 409
 
-    profissional = session.get("enfermagem_usuario") or "Equipe de Enfermagem"
+    dados = request.get_json(silent=True) or {}
+    profissional_bruto = dados.get("profissional_responsavel")
+    if not isinstance(profissional_bruto, str):
+        profissional_bruto = ""
+    if any(ord(ch) < 32 for ch in profissional_bruto):
+        return jsonify({"erro": "Nome do profissional inválido."}), 400
+    profissional = " ".join(profissional_bruto.split())
+    if not profissional:
+        return jsonify({"erro": "Informe o nome do profissional que irá atender o chamado."}), 400
+    if len(profissional) < 2:
+        return jsonify({"erro": "Informe um nome válido (mínimo de 2 caracteres)."}), 400
+    if len(profissional) > MAX_PROFISSIONAL:
+        return jsonify({"erro": f"Nome do profissional muito longo (máx. {MAX_PROFISSIONAL} caracteres)."}), 400
 
     ok = _transicao_atomica(
         chamado_id, STATUS_PENDENTE, STATUS_EM_ATENDIMENTO,
