@@ -9,15 +9,16 @@ Flask**:
 
 | Sistema | Blueprints | Prefixo de URL | Propósito |
 |---|---|---|---|
-| **Central de Chamados** (novo/reescrito) | `enfermagem_pages`, `enfermagem_api` | `/enfermagem`, `/api/enfermagem` | Chamados clínicos: urgência, dor, soro, falar com enfermagem |
-| **Central de Hotelaria** (sistema já existente, preservado) | `hotelaria_pages`, `hotelaria_api` | `/hotelaria`, `/hotelaria/api` | Solicitações não clínicas: acomodação, alimentação, lavanderia, manutenção, higienização |
-| **Portal** | `portal` | `/` | Tela inicial com as 2 entradas administrativas (Admin Enfermagem / Admin Hotelaria) |
+| **Central de Chamados (Enfermagem)** | `enfermagem_pages`, `enfermagem_api` | `/enfermagem`, `/api/enfermagem` | Fluxo unificado do paciente via QR Code do leito; chamados clínicos (Urgência, Dor, Soro, Falar com Enfermagem), gestão de leitos e QR Codes |
+| **Central de Hotelaria** | `hotelaria_pages`, `hotelaria_api` | `/hotelaria`, `/hotelaria/api` | Solicitações não clínicas: acomodação (Hotelaria), nutrição, lavanderia, manutenção e higienização |
+| **Portal** | `portal` | `/` | Tela inicial administrativa com as 2 entradas (Admin Enfermagem / Admin Hotelaria) e instalação como PWA |
 
-Eles compartilham apenas o processo e o banco de dados PostgreSQL — cada um
-tem suas próprias tabelas, rotas e telas. A única ponte entre os dois é a
-categoria **"Outros"** do fluxo de paciente da Enfermagem, que cria o
-chamado diretamente na Hotelaria (ver seção *Encaminhamento "Outros" →
-Hotelaria*).
+Eles compartilham o processo, o catálogo unificado de andares/leitos
+(`andares.py`) e o banco de dados PostgreSQL — cada um mantém suas
+próprias tabelas, rotas e telas administrativas. A ponte no fluxo do
+paciente ocorre quando ele escolhe **Hotelaria** na tela inicial do
+leito (mapeada internamente na categoria `"Outros"` da Enfermagem), que
+cria o chamado diretamente na Hotelaria com `origem="enfermagem"`.
 
 ## Como executar
 
@@ -29,172 +30,148 @@ python app.py
 
 É preciso ter um PostgreSQL acessível antes de iniciar a aplicação. A
 conexão é configurada pelas variáveis `PGHOST`, `PGPORT`, `PGUSER`,
-`PGPASSWORD` e `PGDATABASE`. Para desenvolvimento local, `docker compose up`
-inicia um PostgreSQL junto com a aplicação. O banco indicado por
-`PGDATABASE` precisa existir; na primeira execução, `db.py` cria as tabelas
-automaticamente. Em uma instalação nova, elas começam vazias (exceto se
-`DADOS_DEMO=1` estiver ativado).
+`PGPASSWORD` e `PGDATABASE`. Para desenvolvimento local,
+`docker compose up --build` inicia um PostgreSQL 16 junto com a
+aplicação em `http://localhost:8005`. O banco indicado por `PGDATABASE`
+precisa existir; na primeira execução, `db.py` cria as tabelas e
+índices automaticamente (ou use `CRIAR_BANCO_CENTRAL_CHAMADOS.sql` via
+`psql` para provisionamento inicial). Em uma instalação nova, as tabelas
+começam vazias (exceto se `DADOS_DEMO=1` estiver ativado).
+
+Para produção no EKS, consulte [DEPLOY_EKS.md](DEPLOY_EKS.md).
 
 ## Arquitetura técnica
 
-- **Flask puro + psycopg2 — sem ORM.** Não há Flask-SQLAlchemy nem
-  Flask-SocketIO no projeto final. Essa foi uma decisão deliberada: a
-  prioridade do projeto era ter um sistema **realmente testado e
-  verificado**, não apenas escrito, com o mínimo de dependências. As
-  consultas são SQL escrito à mão, com `%s` como marcador de parâmetro.
-- **Atualização em tempo real via polling**, não WebSocket. Cada tela
-  (central de enfermagem, tela de acompanhamento do paciente, chat da
-  hotelaria) busca o estado atual a cada 4–5 segundos.
-  Isso é suficiente para o caso de uso (chamados de enfermagem não exigem
-  latência de milissegundos) e elimina a dependência de
-  Flask-SocketIO/eventlet, tornando o deploy mais simples (qualquer
-  servidor WSGI comum serve o projeto, sem precisar de suporte a
-  WebSocket).
-- **Sem ORM, mas com uma camada fina de modelo.** `enfermagem/models.py`
-  define `ChamadoEnfermagem`, uma classe leve que envolve uma linha do
-  banco (dicionário do `DictCursor`) e expõe os campos de data já convertidos em `datetime` —
-  o suficiente para o restante do código (`priority.py`,
-  `serializers.py`) trabalhar com atributos normais, sem reimplementar um
-  ORM completo.
-- **Fuso horário único e confiável**: todo carimbo de tempo usa
+- **Flask puro + psycopg2 (com pool) — sem ORM.** Não há
+  Flask-SQLAlchemy nem Flask-SocketIO. As consultas são SQL escrito à
+  mão com `%s`, executadas sobre `ThreadedConnectionPool` (`db.py`, com
+  `psycogreen.gevent.patch_psycopg()` sob Gunicorn `gevent`).
+- **Tempo real via Server-Sent Events (SSE) com `gevent` (`realtime.py`).**
+  Em vez de polling constante, as centrais, dashboards e telas de
+  acompanhamento mantêm uma conexão `EventSource` silenciosa e só
+  reconsultam os dados quando ocorre um evento relevante (criação,
+  assumir, finalizar, avaliação, mensagem ou expiração de acesso), com
+  fallback automático de 30s caso o stream caia. Em produção, o
+  Gunicorn roda com 1 worker `gevent` (`--worker-connections 500`),
+  mantendo o barramento SSE, o rate-limiter e a tarefa em segundo plano
+  da Hotelaria no mesmo processo.
+- **Camada fina de modelo.** `enfermagem/models.py` define
+  `ChamadoEnfermagem`, um wrapper leve sobre linhas do `RealDictCursor`
+  com conversão de timestamps e cálculo de tempo mínimo de atendimento.
+- **Fuso horário único e confiável:** todo carimbo de tempo usa
   `America/Fortaleza` (`timeutils.agora()`), nunca o relógio do
-  dispositivo do paciente/admin — evita inconsistência de horário de
-  espera entre dispositivos diferentes.
+  dispositivo do paciente/admin.
+- **PWA e ativos locais:** manifesto (`/manifest.webmanifest`), Service
+  Worker mínimo (`/sw.js`) e fonte `Manrope` servida localmente
+  (`static/fonts/manrope-latin-variable.woff2`), sem dependência de
+  CDNs externas.
 
-## Concorrência e segurança contra duplicidade
+## Acesso do paciente via QR Code
 
-O requisito de suportar múltiplos pacientes e administradores
-simultaneamente sem duplicar ou perder chamados foi resolvido com:
+O paciente acessa o sistema exclusivamente escaneando o **QR Code
+afixado no leito** (`/enfermagem/?acesso=<token>&andar=...&leito=...`),
+gerado sob demanda em `/enfermagem/configuracoes`:
 
-1. O PostgreSQL suporta leitores e gravadores concorrentes de várias
-   conexões/processos nativamente.
-2. **Transições de status atômicas**: "assumir" e "finalizar" um chamado
-   são feitos com `UPDATE ... WHERE id = %s AND status = %s` e checagem de
-   `cursor.rowcount`. Se dois profissionais tentarem assumir o mesmo
-   chamado ao mesmo tempo, apenas um `UPDATE` afeta uma linha — o outro
-   recebe `rowcount == 0` e a API responde `409 Conflito`, sem duplicar
-   nem sobrescrever o atendimento.
-3. Testado sob carga real durante o desenvolvimento: 60 chamados criados
-   por 30 threads simultâneas (0,22s, sem erros, sem IDs duplicados) e
-   teste de corrida de "assumir" (dois profissionais, mesmo chamado — um
-   recebe sucesso, o outro 409).
+- Ao escanear, o navegador recebe sessão vinculada àquele `andar` e
+  `leito` válida até a **próxima meia-noite** (horário de Fortaleza) e é
+  redirecionado para `/enfermagem/` sem expor o token na URL.
+- A equipe administrativa pode **ativar/desativar leitos** e **expirar
+  o acesso** de um leito específico ou de todos a qualquer momento; o
+  dispositivo do paciente detecta a expiração automaticamente via SSE.
+- Cada leito pode manter **no máximo 1 chamado ativo por área**
+  (Enfermagem e Hotelaria simultaneamente) e precisa **avaliar** o
+  último chamado finalizado da área (sinalizado na tela inicial) antes
+  de abrir um novo na mesma área.
+- O antigo endereço `/hotelaria/paciente` redireciona para
+  `/enfermagem/`; o acompanhamento de solicitações de Hotelaria pelo
+  paciente ocorre em `/enfermagem/acompanhar-hotelaria/<id>`.
 
-## Algoritmo de prioridade
+## Segurança e autenticação
 
-A fila de atendimento **não é ordenada apenas por horário**. Cada
-chamado recebe uma pontuação (`enfermagem/priority.py`), igual à
-**gravidade base** (0–100) da subopção escolhida pelo paciente — ex.:
-"Não consigo respirar bem" = 100, "Dor leve" = 25 — e mapeada em 3
-níveis: 🔴 **Crítico** (gravidade ≥ 85, ou qualquer chamado de **Dor**), 🟡 **Médio** (≥ 40),
-🟢 **Baixo** (abaixo disso). A fila do painel de enfermagem e da TV é
-sempre ordenada por esses níveis (e, dentro do mesmo nível, pela
-pontuação exata), não pela ordem de chegada.
+- **Autenticação híbrida (`auth_api.py`, `enfermagem/auth.py`, `hotelaria/auth.py`):**
+  suporta contas administrativas locais (`ENFERMAGEM_USUARIO`,
+  `HOTELARIA_USUARIO`), 9 contas de setor restritas por andar/unidade
+  (ativadas via `ENFERMAGEM_SETORES_SENHA` ou `ENFERMAGEM_<SETOR>_SENHA`)
+  e integração com a **API Central de Serviços (Laravel Sanctum)** via
+  `AUTH_API_URL` / `AUTH_API_HOST`.
+- **Restrição por andar:** usuários mapeados em
+  `MAPA_ANDARES_POR_USUARIO` visualizam e operam apenas chamados do seu
+  respectivo andar (em Enfermagem e Hotelaria) e não acessam
+  Configurações (`pode_configurar = False`).
+- **Endurecimento HTTP e sessão (`app.py`, `ratelimit.py`):** proteção
+  CSRF em requisições mutáveis e logout via `POST`, CSP com `nonce` por
+  requisição e `font-src 'self'`, HSTS quando `SESSION_COOKIE_SECURE=1`,
+  validação contra Open Redirect (`?proximo=`), `ProxyFix` configurável
+  (`TRUST_PROXY_COUNT`), rate limiting por IP e usuário no login, limite
+  de conexões SSE por IP/global, validação de `SECRET_KEY` forte em
+  produção e validação de posse do leito nas rotas de acompanhamento e
+  avaliação do paciente (ocultando o nome completo do profissional — o
+  paciente vê apenas *Primeiro nome + inicial do sobrenome*).
 
-Cada nível também tem uma meta de tempo de espera (SLA) até o início do
-atendimento — Alta: 10 min, Média: 20 min, Baixa: 40 min — usada para
-sinalizar chamados "acima do tempo esperado" nos dashboards e na Central,
-mas que não altera o nível de criticidade do chamado.
+## Concorrência e regras de atendimento
 
-## Encaminhamento "Outros" → Hotelaria
+1. **Transições de status atômicas:** "assumir" e "finalizar" usam
+   `UPDATE ... WHERE id = %s AND status = %s` com verificação de
+   `cursor.rowcount`, respondendo `409 Conflict` em caso de disputa
+   simultânea.
+2. **Tempo mínimo de atendimento:** após assumir um chamado (Enfermagem
+   ou Hotelaria), a finalização só é liberada após **2 minutos**
+   (120 segundos), validada no servidor com contagem regressiva na UI.
+3. **Profissional responsável e linha do tempo:** tanto Enfermagem quanto
+   Hotelaria registram o responsável ao assumir e exibem mini linha do
+   tempo (`Aberto → Assumido → Finalizado`) nos modais.
 
-Ao escolher a categoria **"Outros"** na tela de "Como podemos ajudar?", o
-paciente vê as mesmas 5 opções de serviço já existentes na Central de
-Hotelaria (Acomodação, Alimentação, Lavanderia, Manutenção, Limpeza). A
-API da Enfermagem (`enfermagem/api.py`) detecta essa categoria e, em vez
-de criar um chamado de enfermagem, chama diretamente
-`hotelaria.services.criar_chamado_hotelaria()` — o chamado nasce direto
-na tabela e no fluxo da Hotelaria, marcado com `origem="enfermagem"` (a
-Central de Hotelaria exibe um selo "🩺 Encaminhado pela Enfermagem" nesses
-casos). O paciente é então levado para a própria tela de acompanhamento
-da Hotelaria, que já sabe reabrir o chamado ativo automaticamente.
+## Algoritmo de prioridade e SLAs
+
+- **Enfermagem (`enfermagem/priority.py`):** cada subopção possui
+  gravidade base (0–100) mapeada em 3 faixas:
+  - 🔴 **Crítico:** gravidade ≥ 85 ou qualquer chamado da categoria **Dor** (SLA: 10 min)
+  - 🟡 **Médio:** gravidade ≥ 40 (SLA: 20 min)
+  - 🟢 **Baixo:** abaixo de 40 (SLA: 40 min)
+- **Hotelaria (`hotelaria/models.py`):** meta única de espera de **30 min**
+  (`META_ESPERA_MIN`).
+
+Os SLAs sinalizam chamados "acima do tempo esperado" nos painéis e
+dashboards sem alterar o nível de criticidade clínica.
 
 ## Conformidade com LGPD
 
-O paciente nunca é identificado por nome ou qualquer outro dado pessoal.
-A única identificação usada em todo o sistema — na criação do chamado,
-no banco de dados, no painel de enfermagem e na TV — é **andar + número
-do leito**. Não existe campo de nome, CPF, prontuário ou qualquer dado
-pessoal do paciente em nenhuma tabela.
+O paciente nunca é identificado por nome, CPF, prontuário ou qualquer
+outro dado pessoal. A única identificação usada em todo o sistema é
+**andar + número do leito**.
 
 ## Estrutura do banco de dados
 
-Tabelas principais (definidas em `db.py`, criadas automaticamente):
+Tabelas principais (definidas em `db.py` e `CRIAR_BANCO_CENTRAL_CHAMADOS.sql`):
 
-- **`enfermagem_chamados`**: `id`, `andar`, `leito`, `categoria`,
-  `subcategoria`, `detalhe`, `gravidade_base`, `status`,
-  `profissional_responsavel`, `criado_em`, `inicio_atendimento`,
-  `finalizado_em`, `avaliacao`, `comentario_avaliacao`.
-- **`hotelaria_chamados`**, **`hotelaria_mensagens`**,
-  **`hotelaria_avaliacoes`**: preservadas do sistema de Hotelaria já
-  existente, com a adição do campo `origem` (`"hotelaria"` ou
-  `"enfermagem"`) para diferenciar chamados nativos de encaminhados.
-
-Índices foram criados nas colunas mais consultadas (`status`, `leito`,
-`criado_em`) para manter as consultas rápidas mesmo com muitos registros
-históricos.
+- **Enfermagem:** `enfermagem_chamados`, `enfermagem_leitos_inativos`,
+  `enfermagem_config`, `enfermagem_acesso_leitos`.
+- **Hotelaria:** `hotelaria_chamados` (inclui `origem`, `andar` e
+  `profissional_responsavel`), `hotelaria_mensagens`,
+  `hotelaria_avaliacoes`.
+- **Índices:** simples (`status`, `leito`, `criado_em`) e compostos
+  (`(andar, status, criado_em)`) em ambas as tabelas de chamados.
 
 ## Rotas principais
 
-**Portal**
-- `GET /` — tela inicial com as 3 entradas.
+**Portal e sistema**
+- `GET /` — portal administrativo (Enfermagem / Hotelaria) e instalação PWA.
+- `GET /healthz` — healthcheck para Docker/Kubernetes.
+- `GET /manifest.webmanifest` e `GET /sw.js` — suporte a PWA.
 
-**Central de Chamados** (`/enfermagem`, `/api/enfermagem`)
-- `GET /enfermagem/` — Passo 1/2 do paciente (andar/leito → tipo de
-  solicitação).
-- `GET /enfermagem/acompanhar/<id>` — acompanhamento do chamado pelo
-  paciente.
-- `GET /enfermagem/dashboard` — visão geral administrativa (filtros por
-  status/prioridade/andar/categoria/período + cartões de métricas +
-  gráficos por categoria/prioridade/período), no mesmo padrão visual do
-  dashboard da Hotelaria.
-- `GET /enfermagem/central` — painel da equipe de enfermagem (fila,
-  filtros, assumir/finalizar).
-- `GET /enfermagem/historico` — histórico com filtros avançados.
-- `POST /api/enfermagem/chamados` — cria um chamado (ou encaminha para a
-  Hotelaria, se categoria = "Outros").
-- `GET /api/enfermagem/chamados` — lista filtrada (status, prioridade,
-  andar, leito, categoria, período).
-- `GET /api/enfermagem/chamados/<id>` — detalhe de um chamado.
-- `POST /api/enfermagem/chamados/<id>/assumir` — enfermagem assume o
-  chamado (transição atômica).
-- `POST /api/enfermagem/chamados/<id>/finalizar` — finaliza o
-  atendimento.
-- `POST /api/enfermagem/chamados/<id>/avaliar` — avaliação opcional do
-  paciente (1–5 estrelas, bloqueada após a primeira).
-- `GET /api/enfermagem/tv` — payload agregado (fila ordenada por
-  prioridade + contadores) usado pelos cartões de status da Central.
-- `GET /api/enfermagem/metricas` — métricas agregadas (totais, tempos
-  médios, avaliação média, distribuição por categoria/prioridade/andar/dia),
-  filtráveis por status/prioridade/andar/categoria/período — usadas pelo
-  histórico e pelo dashboard.
-- `GET /api/enfermagem/opcoes` — metadados de andares/leitos/categorias
-  para o front-end.
+**Central de Enfermagem (`/enfermagem`, `/api/enfermagem`)**
+- `GET /enfermagem/` — tela do paciente (liberação via QR Code + escolha Enfermagem/Hotelaria).
+- `GET /enfermagem/acompanhar/<id>` e `GET /enfermagem/acompanhar-hotelaria/<id>` — acompanhamento pelo paciente.
+- `GET|POST /enfermagem/login` e `POST /enfermagem/logout` — autenticação administrativa.
+- `GET /enfermagem/central`, `/enfermagem/dashboard`, `/enfermagem/dashboard/relatorio` (PDF), `/enfermagem/historico`, `/enfermagem/configuracoes` e `/enfermagem/configuracoes/qrcode.svg`.
+- `GET /api/enfermagem/paciente/chamados-ativos`, `POST /api/enfermagem/chamados`, `GET /api/enfermagem/chamados`, `GET /api/enfermagem/chamados/<id>`, `POST /api/enfermagem/chamados/<id>/assumir`, `POST /api/enfermagem/chamados/<id>/finalizar`, `POST /api/enfermagem/chamados/<id>/avaliar`.
+- `GET /api/enfermagem/tv`, `GET /api/enfermagem/metricas`, `GET /api/enfermagem/opcoes`.
+- `GET /api/enfermagem/leitos`, `POST /api/enfermagem/leitos/status`, `GET /api/enfermagem/acesso`, `GET /api/enfermagem/acesso/status`, `GET /api/enfermagem/acesso/leitos`, `POST /api/enfermagem/acesso/expirar`, `POST /api/enfermagem/acesso/expirar-todos`.
+- SSE: `GET /api/enfermagem/eventos`, `GET /api/enfermagem/chamados/<id>/eventos`, `GET /api/enfermagem/acesso/eventos`.
 
-**Central de Hotelaria** (`/hotelaria`, `/hotelaria/api`) — sistema
-preservado do projeto original, com pequenas adições (`origem`, contador
-`encaminhados_enfermagem` no resumo do dashboard, endpoint de mensagens
-via POST no lugar do antigo evento de WebSocket).
-
-## Testes realizados
-
-Durante o desenvolvimento, o sistema foi validado de ponta a ponta via
-requisições HTTP reais (não apenas leitura de código):
-
-- Criação de chamado em cada uma das 4 categorias clínicas e
-  encaminhamento correto da categoria "Outros" para a Hotelaria.
-- Cálculo e ordenação de prioridade por gravidade base.
-- Fluxo completo `pendente → em_atendimento → finalizado`, com bloqueio
-  de ações após finalização.
-- Concorrência: 60 criações simultâneas (30 threads) e disputa de
-  "assumir" entre dois profissionais no mesmo chamado.
-- Filtros combinados (status + prioridade + andar + leito + categoria +
-  período) na central e no histórico.
-- Avaliação opcional do paciente, incluindo bloqueio de reavaliação
-  (409).
-- Dashboard de TV: contadores, fila ordenada por prioridade e
-  comportamento de transbordo ("+N outros chamados aguardando") quando a
-  fila excede o limite de linhas visíveis sem rolagem.
-- Renderização de todas as páginas principais (portal, fluxo do
-  paciente, acompanhamento, central, TV, histórico, login/central/
-  dashboard/histórico da Hotelaria) e tratamento de erros 404/409 em
-  JSON (API) e HTML (páginas).
+**Central de Hotelaria (`/hotelaria`, `/hotelaria/api`)**
+- `GET|POST /hotelaria/login`, `POST /hotelaria/logout`, `GET /hotelaria/paciente` (redireciona para `/enfermagem/`).
+- `GET /hotelaria/central`, `/hotelaria/dashboard`, `/hotelaria/dashboard/relatorio` (PDF), `/hotelaria/historico`.
+- `POST /hotelaria/api/chamados`, `GET /hotelaria/api/chamados/<id>`, `GET /hotelaria/api/chamados/leito/<leito>`, `POST /hotelaria/api/chamados/<id>/mensagens`, `POST /hotelaria/api/chamados/<id>/confirmar`, `POST /hotelaria/api/chamados/<id>/avaliacao`.
+- `GET /hotelaria/api/central/resumo`, `GET /hotelaria/api/central/chamados`, `POST /hotelaria/api/central/chamados/<id>/assumir`, `POST /hotelaria/api/central/chamados/<id>/status`, `POST /hotelaria/api/central/chamados/<id>/marcar_lido`, `GET /hotelaria/api/dashboard/resumo`.
+- SSE: `GET /hotelaria/api/eventos`, `GET /hotelaria/api/chamados/<id>/eventos`.

@@ -101,8 +101,8 @@ window.HRGDashboard = (function () {
     const somaGeral = totais.reduce((s, t) => s + t, 0);
     container.innerHTML = entradas.map(([andar, f], i) => {
       const total = totais[i];
-      const segmentos = faixas.map((fx) => (f[fx.chave]
-        ? `<i style="width:${(f[fx.chave] / max) * 100}%;background:${fx.cor}" title="${escapeHtml(fx.rotulo)}: ${f[fx.chave]}"></i>`
+      const segmentos = faixas.map((fx, idx) => (f[fx.chave]
+        ? `<i style="width:${(f[fx.chave] / max) * 100}%;background:${fx.cor || PALETA[idx % PALETA.length]}" title="${escapeHtml(fx.rotulo)}: ${f[fx.chave]}"></i>`
         : "")).join("");
       const detalhe = faixas.map((fx) => `${fx.rotulo} ${f[fx.chave] || 0}`).join(", ");
       const fxDestaque = faixas.find((fx) => fx.chave === destaque);
@@ -119,7 +119,7 @@ window.HRGDashboard = (function () {
   }
 
   function legendaHtml(faixas) {
-    return faixas.map((fx) => `<span><i style="background:${fx.cor}"></i>${escapeHtml(fx.rotulo)}</span>`).join("");
+    return faixas.map((fx, idx) => `<span><i style="background:${fx.cor || PALETA[idx % PALETA.length]}"></i>${escapeHtml(fx.rotulo)}</span>`).join("");
   }
 
   // Seletor Hoje | 7 dias | 30 dias | Tudo. Devolve `marcar(valor)`.

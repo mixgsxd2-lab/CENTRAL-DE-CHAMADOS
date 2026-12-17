@@ -11,8 +11,8 @@
 
   const FAIXAS_STATUS = [
     { chave: "pendente", rotulo: "Pendente", cor: P[0], rodape: ["pendente", "pendentes"] },
-    { chave: "em_andamento", rotulo: "Em andamento" },
-    { chave: "finalizado", rotulo: "Finalizado" },
+    { chave: "em_andamento", rotulo: "Em andamento", cor: P[2] },
+    { chave: "finalizado", rotulo: "Finalizado", cor: P[4] },
   ];
 
   const filtros = { periodo: "30dias" };
