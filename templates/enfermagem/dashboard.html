@@ -7,12 +7,13 @@
   {% set titulo_header = 'Central de Enfermagem' %}
   {% include "enfermagem/_header_admin.html" %}
 
-  <div class="pagina-admin">
-    <div class="faixa-boas-vindas">
+  <div class="pagina-admin pagina-dashboard">
+    <div class="faixa-boas-vindas faixa-dashboard-topo">
       <div>
         <h2>Dashboard de Enfermagem{% if enfermagem_andares_restritos %} · {{ enfermagem_andares_restritos|join(', ') }}{% endif %}</h2>
-        <p>Indicadores de atendimento, tempos de resposta e volume de chamados.</p>
+        <p>Visão gerencial de demanda, prioridades, SLA e satisfação dos leitos.</p>
       </div>
+      <div class="dash-pulso-operacional" id="pulsoOperacional" aria-live="polite"></div>
     </div>
 
     <div class="barra-filtros barra-filtros-central barra-filtros-dashboard">
@@ -85,34 +86,33 @@
 
     <div class="filtros-ativos" id="filtrosAtivos"></div>
 
-    <div class="grade-cartoes-dash" id="cartoesResumo"></div>
-
-    <div class="grade-graficos">
-      <div class="painel-grafico">
-        <h3>Chamados por categoria</h3>
-        <div id="graficoCategoria"></div>
-      </div>
-      <div class="painel-grafico">
-        <h3>Chamados por prioridade</h3>
-        <div id="graficoPrioridade"></div>
-      </div>
-    </div>
-
-    <div class="grade-graficos" style="margin-top:16px;">
-      <div class="painel-grafico">
-        <div class="topo-painel-grafico">
-          <h3>Chamados por período</h3>
-          <span class="subtitulo-grafico" id="subtituloPeriodo"></span>
+    <div class="dash-bento-grid">
+      <div class="dash-bento-principal">
+        <div class="dash-bento-topo">
+          <div id="cardHero"></div>
+          <div id="cardDonut"></div>
         </div>
-        <div id="graficoPeriodo"></div>
+
+        <section class="dash-bento-card dash-painel-insights" aria-label="Detalhamento de insights">
+          <div class="dash-insights-topo">
+            <div class="dash-abas" id="abasInsights" role="tablist" aria-label="Visões analíticas">
+              <button type="button" class="dash-aba ativa" data-aba="setores" role="tab" aria-selected="true">Por setor</button>
+              <button type="button" class="dash-aba" data-aba="categorias" role="tab" aria-selected="false">Por categoria</button>
+              <button type="button" class="dash-aba" data-aba="horarios" role="tab" aria-selected="false">Horários de pico</button>
+            </div>
+            <span class="legenda-mini" id="legendaInsights"></span>
+          </div>
+          <div id="conteudoInsights" class="dash-insights-corpo">
+            <div class="vazio-dash">Carregando indicadores...</div>
+          </div>
+        </section>
       </div>
-      <div class="painel-grafico">
-        <div class="topo-painel-grafico">
-          <h3>Chamados por andar</h3>
-          <span class="legenda-mini" id="legendaAndar"></span>
-        </div>
-        <div id="graficoAndar"></div>
-      </div>
+
+      <aside class="dash-bento-lateral" aria-label="Indicadores de desempenho">
+        <div id="cardKpiSla"></div>
+        <div id="cardVolume"></div>
+        <div id="cardKpiAvaliacao"></div>
+      </aside>
     </div>
   </div>
 </div>
