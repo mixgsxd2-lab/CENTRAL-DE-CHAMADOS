@@ -102,7 +102,15 @@
 </div>
 
 <div class="fundo-modal" id="fundoModal">
-  <div class="modal-chamado-admin" id="modalChamado" role="dialog" aria-modal="true" aria-label="Detalhe do chamado"></div>
+  <div
+    class="modal-chamado-admin"
+    id="modalChamado"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Detalhe do chamado"
+    data-usuario-nome="{{ enfermagem_usuario_header.nome if enfermagem_usuario_header else '' }}"
+    data-usuario-origem="{{ enfermagem_usuario_header.origem if enfermagem_usuario_header else '' }}"
+  ></div>
 </div>
 {% endblock %}
 

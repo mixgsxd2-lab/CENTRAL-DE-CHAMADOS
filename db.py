@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS enfermagem_chamados (
     gravidade_base INT NOT NULL DEFAULT 0,
     status VARCHAR(50) NOT NULL DEFAULT 'pendente',
     profissional_responsavel VARCHAR(255),
+    atribuido_por VARCHAR(255),
     criado_em VARCHAR(50) NOT NULL,
     inicio_atendimento VARCHAR(50),
     finalizado_em VARCHAR(50),
@@ -179,6 +180,9 @@ def close_db(_exc=None):
 
 
 _MIGRACOES_COLUNAS = {
+    "enfermagem_chamados": [
+        ("atribuido_por", "VARCHAR(255)"),
+    ],
     "hotelaria_chamados": [
         ("andar", "VARCHAR(100)"),
         ("profissional_responsavel", "VARCHAR(255)"),

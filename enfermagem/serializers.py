@@ -19,6 +19,7 @@ def chamado_to_dict(chamado, incluir_prioridade=True):
         "profissional_responsavel": prof["nome"],
         "profissional_paciente": prof["paciente"],
         "profissional_iniciais": prof["iniciais"],
+        "atribuido_por": chamado.atribuido_por,
         "criado_em": formata_data_br(chamado.criado_em),
         "criado_em_hora": formata_hora(chamado.criado_em),
         "inicio_atendimento": formata_data_br(chamado.inicio_atendimento),

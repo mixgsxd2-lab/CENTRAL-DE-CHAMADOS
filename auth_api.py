@@ -206,12 +206,17 @@ def destino_seguro_pos_login(proximo, padrao):
     return valor
 
 
+_PREFIXOS_CARGO = frozenset({
+    "enf", "enfa", "enfª", "tec", "téc", "aux", "dr", "dra", "sr", "sra",
+})
+
+
 def formatar_profissional(nome):
     """Formata o nome do profissional responsável para equipe e paciente.
 
     Para o paciente, adota o critério Primeiro nome + inicial do sobrenome
-    (ex.: "Maria Clara Silva" -> "Maria S."), preservando acolhimento e
-    privacidade do colaborador.
+    (ex.: "Maria Clara Silva" -> "Maria S.", "Téc. Ana Paula" -> "Ana P."),
+    preservando acolhimento e privacidade do colaborador.
     """
     nome_limpo = (nome or "").strip()
     if not nome_limpo:
@@ -219,6 +224,9 @@ def formatar_profissional(nome):
 
     base = nome_limpo.split("@", 1)[0] if "@" in nome_limpo else nome_limpo
     palavras = [p for p in base.replace(".", " ").replace("_", " ").split() if p]
+    while len(palavras) >= 2 and palavras[0].lower() in _PREFIXOS_CARGO:
+        palavras.pop(0)
+
     if len(palavras) >= 2:
         primeiro = palavras[0]
         inicial_sobrenome = palavras[-1][0].upper()
@@ -228,7 +236,7 @@ def formatar_profissional(nome):
         paciente = palavras[0]
         iniciais = palavras[0][:2].upper()
     else:
-        paciente = nome_limpo
+        paciente = "Equipe"
         iniciais = "EQ"
 
     return {

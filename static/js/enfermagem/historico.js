@@ -146,6 +146,7 @@
         <div><b>Solicitação:</b> ${escapeHtml(c.categoria)} — ${escapeHtml(c.subcategoria)}</div>
         ${c.detalhe ? `<div><b>Detalhe:</b> ${escapeHtml(c.detalhe)}</div>` : ""}
         <div><b>Status:</b> ${escapeHtml(c.status_label)}</div>
+        ${c.atribuido_por && c.atribuido_por !== c.profissional_responsavel ? `<div><b>Registrado por:</b> ${escapeHtml(c.atribuido_por)}</div>` : ""}
         <div><b>Tempo de espera:</b> ${formatarMinutos(c.tempo_espera_min)}</div>
         ${c.tempo_atendimento_min != null ? `<div><b>Tempo de atendimento:</b> ${formatarMinutos(c.tempo_atendimento_min)}</div>` : ""}
         <div><b>Avaliação do paciente:</b> ${c.avaliacao != null ? `${"★".repeat(c.avaliacao)}${"☆".repeat(5 - c.avaliacao)}` : "Não avaliado"}</div>
