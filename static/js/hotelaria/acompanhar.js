@@ -195,14 +195,13 @@
     return `${c.status}|${c.tem_avaliacao}|${c.profissional_paciente || ""}`;
   }
 
-  // Atualização em quase tempo real por polling; só redesenha quando algo
-  // visível mudou, para não apagar as estrelas/comentário em preenchimento.
-  HRG.pollWhileVisible(async () => {
+  // Tempo real via SSE dedicado a este chamado (sem polling constante).
+  HRG.ouvirEventos(`/hotelaria/api/chamados/${chamadoId}/eventos`, async () => {
     const dados = await buscar();
     if (dados) {
       chamado = dados;
       mostrarAvisoSemConexao(false);
       if (detectorEstado(snapshot(chamado))) render();
     }
-  }, 4000);
+  }, { eventos: ["hotelaria"] });
 })();

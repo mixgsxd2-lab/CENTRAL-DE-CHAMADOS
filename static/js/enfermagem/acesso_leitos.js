@@ -98,7 +98,9 @@
   }
 
   setInterval(atualizarCronometro, 1000);
-  HRG.pollWhileVisible(carregar, 15000);
+  HRG.ouvirEventos("/api/enfermagem/eventos?incluir_acesso=1", carregar, {
+    eventos: ["acesso"],
+  });
 
   busca.addEventListener("input", render);
 

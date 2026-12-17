@@ -1,7 +1,7 @@
 {% extends "hotelaria/base.html" %}
 {% block titulo %}Chamador de Hotelaria{% endblock %}
 {% block estilos_extra %}
-<script>
+<script nonce="{{ csp_nonce }}">
   window.SERVICOS = {{ servicos|tojson }};
 </script>
 {% endblock %}

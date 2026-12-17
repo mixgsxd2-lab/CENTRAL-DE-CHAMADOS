@@ -100,6 +100,8 @@ CREATE INDEX IF NOT EXISTS idx_enf_leito
     ON enfermagem_chamados (leito);
 CREATE INDEX IF NOT EXISTS idx_enf_criado_em
     ON enfermagem_chamados (criado_em);
+CREATE INDEX IF NOT EXISTS idx_enf_andar_status_criado
+    ON enfermagem_chamados (andar, status, criado_em);
 
 CREATE TABLE IF NOT EXISTS enfermagem_leitos_inativos (
     andar VARCHAR(100) NOT NULL,
@@ -154,6 +156,8 @@ CREATE INDEX IF NOT EXISTS idx_hotel_leito
     ON hotelaria_chamados (leito);
 CREATE INDEX IF NOT EXISTS idx_hotel_criado_em
     ON hotelaria_chamados (criado_em);
+CREATE INDEX IF NOT EXISTS idx_hotel_andar_status_criado
+    ON hotelaria_chamados (andar, status, criado_em);
 
 CREATE TABLE IF NOT EXISTS hotelaria_mensagens (
     id SERIAL PRIMARY KEY,

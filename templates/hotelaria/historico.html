@@ -1,7 +1,7 @@
 {% extends "hotelaria/base.html" %}
 {% block titulo %}Histórico de Chamados{% endblock %}
 {% block estilos_extra %}
-<script>
+<script nonce="{{ csp_nonce }}">
   window.SERVICOS = {{ servicos|tojson }};
 </script>
 {% endblock %}

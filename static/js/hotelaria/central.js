@@ -82,11 +82,14 @@
     renderLista(chamados);
   }
 
+  let ultimaQuantidadeAtivos = 0;
+
   function renderLista(chamados) {
     // Finalizados são filtrados aqui também para blindar contra qualquer
     // reintrodução involuntária pelo endpoint (a Central deve mostrar
     // apenas chamados ativos; finalizados só no Histórico).
     const ativos = chamados.filter((c) => c.status !== "finalizado");
+    ultimaQuantidadeAtivos = ativos.length;
     if (!ativos.length) {
       const temFiltroAtivo = Boolean(
         (filtroBusca && filtroBusca.value.trim()) ||
@@ -298,12 +301,12 @@
   }
 
   // ---------------------------------------------------------------------
-  // Polling do modal aberto: se o status/confirmação/avaliação mudou (ex.:
-  // o paciente avaliou, ou a confirmação expirou), o modal é atualizado.
+  // Atualização em tempo real do modal aberto via SSE dedicado ao chamado.
   // ---------------------------------------------------------------------
   function iniciarPollingModal() {
     pararPollingModal();
-    controladorPollingModal = HRG.pollWhileVisible(async () => {
+    if (!chamadoAbertoId) return;
+    controladorPollingModal = HRG.ouvirEventos(`/hotelaria/api/chamados/${chamadoAbertoId}/eventos`, async () => {
       if (!chamadoAbertoId) return;
       let c;
       try {
@@ -317,11 +320,11 @@
         fecharModal();
         return;
       }
-      const snapshot = `${c.status}|${c.confirmacao_resolucao}|${c.tem_avaliacao}|${c.acima_do_tempo_esperado}`;
+      const snapshot = `${c.status}|${c.confirmacao_resolucao}|${c.tem_avaliacao}|${c.acima_do_tempo_esperado}|${c.profissional_responsavel || ""}`;
       if (snapshot !== ultimoSnapshotModal) {
         await renderModal();
       }
-    }, 4000);
+    }, { eventos: ["hotelaria"], executarInicial: false });
   }
 
   function pararPollingModal() {
@@ -344,5 +347,9 @@
   fundoModal.addEventListener("click", (e) => { if (e.target === fundoModal) fecharModal(); });
   HRG.fecharComEsc(() => fundoModal.classList.contains("aberto"), fecharModal);
 
-  HRG.pollWhileVisible(carregarTudo, 5000);
+  HRG.ouvirEventos("/hotelaria/api/eventos", carregarTudo, {
+    eventos: ["hotelaria"],
+    relogioMs: 60000,
+    deveAtualizarRelogio: () => ultimaQuantidadeAtivos > 0,
+  });
 })();

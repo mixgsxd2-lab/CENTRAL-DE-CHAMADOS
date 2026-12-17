@@ -65,7 +65,7 @@
 <script src="{{ url_for('static', filename='js/common.js') }}"></script>
 <script src="{{ url_for('static', filename='js/dashboard_comum.js') }}"></script>
 <script src="{{ url_for('static', filename='js/relatorio_pdf.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
   "use strict";
   const D = HRGDashboard, P = D.PALETA, fmt = HRG.formatarMinutos;

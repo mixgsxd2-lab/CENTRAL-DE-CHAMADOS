@@ -14,9 +14,18 @@ window.HRG = (function () {
   "use strict";
 
   function escapeHtml(texto) {
-    const div = document.createElement("div");
-    div.textContent = texto == null ? "" : String(texto);
-    return div.innerHTML;
+    if (texto == null) return "";
+    return String(texto)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function obterCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") || "" : "";
   }
 
   function formatarMinutos(min) {
@@ -87,9 +96,18 @@ window.HRG = (function () {
       else sinalExterno.addEventListener("abort", () => controlador.abort());
     }
 
+    const metodo = (opcoes.method || "GET").toUpperCase();
+    const headers = Object.assign({}, opcoes.headers || {});
+    if (!["GET", "HEAD", "OPTIONS"].includes(metodo)) {
+      const token = obterCsrfToken();
+      if (token && !headers["X-CSRF-Token"]) {
+        headers["X-CSRF-Token"] = token;
+      }
+    }
+
     let resp;
     try {
-      resp = await fetch(url, { ...opcoes, signal: controlador.signal });
+      resp = await fetch(url, { ...opcoes, headers, signal: controlador.signal });
     } catch (e) {
       clearTimeout(tempoLimite);
       if (e.name === "AbortError") {
@@ -373,6 +391,7 @@ window.HRG = (function () {
 
     const CHAVE = "hrg_sidebar_colapsada";
     function aplicar(colapsada) {
+      document.documentElement.classList.toggle("sidebar-colapsada-pref", colapsada);
       app.classList.toggle("sidebar-colapsada", colapsada);
       botao.setAttribute("aria-expanded", String(!colapsada));
       botao.title = colapsada ? "Expandir menu" : "Recolher menu";
@@ -384,6 +403,7 @@ window.HRG = (function () {
     } catch (e) {}
 
     botao.addEventListener("click", () => {
+      app.classList.add("sidebar-animar");
       const novoEstado = !app.classList.contains("sidebar-colapsada");
       aplicar(novoEstado);
       try { localStorage.setItem(CHAVE, novoEstado ? "1" : "0"); } catch (e) {}
@@ -511,6 +531,135 @@ window.HRG = (function () {
     `;
   }
 
+  // ------------------------------------------------------------------
+  // Tempo real orientado a eventos via Server-Sent Events (EventSource).
+  // Mantém 1 única conexão silenciosa (zero polling constante na rede) e só
+  // executa `callback` quando chega um evento do servidor. Fecha ao ocultar
+  // a aba, reconecta ao voltar e usa polling lento (30s) apenas como fallback
+  // temporário se a conexão SSE cair.
+  // ------------------------------------------------------------------
+  function ouvirEventos(url, callback, opcoes) {
+    const cfg = opcoes || {};
+    const eventos = cfg.eventos || ["message"];
+    const debounceMs = cfg.debounceMs != null ? cfg.debounceMs : 120;
+    const fallbackMs = cfg.fallbackMs != null ? cfg.fallbackMs : 30000;
+    const relogioMs = cfg.relogioMs || 0;
+    const deveAtualizarRelogio = cfg.deveAtualizarRelogio || null;
+
+    let fonte = null;
+    let parado = false;
+    let jaConectou = false;
+    let teveErro = false;
+    let emAndamento = false;
+    let pendente = false;
+    let timerDebounce = null;
+    let timerFallback = null;
+    let timerRelogio = null;
+
+    async function executar() {
+      if (parado || document.hidden) return;
+      if (emAndamento) { pendente = true; return; }
+      emAndamento = true;
+      try {
+        await callback();
+      } finally {
+        emAndamento = false;
+        if (pendente && !parado && !document.hidden) {
+          pendente = false;
+          executar();
+        }
+      }
+    }
+
+    function agendarExecucao() {
+      clearTimeout(timerDebounce);
+      timerDebounce = setTimeout(executar, debounceMs);
+    }
+
+    function pararFallback() {
+      if (timerFallback) { clearInterval(timerFallback); timerFallback = null; }
+    }
+
+    function iniciarFallback() {
+      if (parado || timerFallback || !fallbackMs) return;
+      timerFallback = setInterval(executar, fallbackMs);
+    }
+
+    function desconectar() {
+      if (fonte) {
+        try { fonte.close(); } catch (e) {}
+        fonte = null;
+      }
+      pararFallback();
+    }
+
+    function conectar() {
+      if (parado || document.hidden || fonte) return;
+      if (typeof EventSource === "undefined") {
+        iniciarFallback();
+        return;
+      }
+      try {
+        fonte = new EventSource(url);
+      } catch (e) {
+        iniciarFallback();
+        return;
+      }
+
+      eventos.forEach((nomeEvento) => {
+        fonte.addEventListener(nomeEvento, agendarExecucao);
+      });
+
+      fonte.onopen = () => {
+        const eraReconexao = jaConectou && teveErro;
+        jaConectou = true;
+        teveErro = false;
+        pararFallback();
+        if (eraReconexao) agendarExecucao();
+      };
+
+      fonte.onerror = () => {
+        teveErro = true;
+        iniciarFallback();
+      };
+    }
+
+    function aoMudarVisibilidade() {
+      if (parado) return;
+      if (document.hidden) {
+        desconectar();
+      } else {
+        conectar();
+        executar();
+      }
+    }
+
+    document.addEventListener("visibilitychange", aoMudarVisibilidade);
+    window.addEventListener("beforeunload", desconectar);
+
+    if (relogioMs > 0) {
+      timerRelogio = setInterval(() => {
+        if (parado || document.hidden) return;
+        if (!deveAtualizarRelogio || deveAtualizarRelogio()) executar();
+      }, relogioMs);
+    }
+
+    if (cfg.executarInicial !== false) executar();
+    conectar();
+
+    return {
+      disparar: agendarExecucao,
+      parar() {
+        parado = true;
+        clearTimeout(timerDebounce);
+        if (timerRelogio) { clearInterval(timerRelogio); timerRelogio = null; }
+        desconectar();
+        document.removeEventListener("visibilitychange", aoMudarVisibilidade);
+        window.removeEventListener("beforeunload", desconectar);
+      },
+    };
+  }
+
   return {
     escapeHtml,
     formatarMinutos,
@@ -519,6 +668,7 @@ window.HRG = (function () {
     toast,
     fetchJSON,
     pollWhileVisible,
+    ouvirEventos,
     criarDetectorDeMudanca,
     fecharComEsc,
     comBotaoTravado,

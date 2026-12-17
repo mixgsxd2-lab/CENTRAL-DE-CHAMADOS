@@ -1795,6 +1795,9 @@ svg {
   grid-template-columns: 264px minmax(0, 1fr);
   min-height: 100vh;
   background: #f5f7fb;
+}
+
+.app-admin.sidebar-animar {
   transition: grid-template-columns 0.2s ease;
 }
 
@@ -1825,23 +1828,34 @@ svg {
   transition: transform 0.2s ease;
 }
 
-/* Estado recolhido em telas grandes (modo painel/TV: rail compacto de 78px) */
+/* Estado recolhido em telas grandes (modo painel/TV: rail compacto de 78px).
+   `html.sidebar-colapsada-pref` é aplicado antes da primeira pintura para
+   evitar o flash de sidebar aberta ao trocar de página. */
 @media (min-width: 961px) {
+  html.sidebar-colapsada-pref .app-admin,
   .app-admin.sidebar-colapsada {
     grid-template-columns: 78px minmax(0, 1fr);
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-admin,
   .app-admin.sidebar-colapsada .sidebar-admin {
     padding: 18px 10px 16px;
     align-items: center;
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-topo,
   .app-admin.sidebar-colapsada .sidebar-topo {
     flex-direction: column;
     gap: 10px;
     padding: 0;
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-titulos,
+  html.sidebar-colapsada-pref .app-admin .sidebar-unidade-texto,
+  html.sidebar-colapsada-pref .app-admin .sidebar-secao,
+  html.sidebar-colapsada-pref .app-admin .sidebar-nav a span,
+  html.sidebar-colapsada-pref .app-admin .sidebar-instalar span,
+  html.sidebar-colapsada-pref .app-admin .sidebar-usuario-meta,
   .app-admin.sidebar-colapsada .sidebar-titulos,
   .app-admin.sidebar-colapsada .sidebar-unidade-texto,
   .app-admin.sidebar-colapsada .sidebar-secao,
@@ -1851,10 +1865,12 @@ svg {
     display: none;
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-colapsar-desktop svg,
   .app-admin.sidebar-colapsada .sidebar-colapsar-desktop svg {
     transform: rotate(180deg);
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-unidade,
   .app-admin.sidebar-colapsada .sidebar-unidade {
     justify-content: center;
     padding: 8px;
@@ -1863,11 +1879,13 @@ svg {
     border-radius: 11px;
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-nav,
   .app-admin.sidebar-colapsada .sidebar-nav {
     width: 100%;
     align-items: center;
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-nav a,
   .app-admin.sidebar-colapsada .sidebar-nav a {
     justify-content: center;
     width: 46px;
@@ -1875,22 +1893,26 @@ svg {
     padding: 0;
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-nav a svg,
   .app-admin.sidebar-colapsada .sidebar-nav a svg {
     width: 19px;
     height: 19px;
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-rodape,
   .app-admin.sidebar-colapsada .sidebar-rodape {
     width: 100%;
     align-items: center;
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-instalar,
   .app-admin.sidebar-colapsada .sidebar-instalar {
     width: 44px;
     height: 40px;
     padding: 0;
   }
 
+  html.sidebar-colapsada-pref .app-admin .sidebar-usuario,
   .app-admin.sidebar-colapsada .sidebar-usuario {
     flex-direction: column;
     gap: 8px;
@@ -2126,10 +2148,20 @@ svg {
   margin-top: 2px;
 }
 
+.sidebar-sair-form {
+  margin: 0;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
 .sidebar-sair {
   width: 34px;
   height: 34px;
   border-radius: 10px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;

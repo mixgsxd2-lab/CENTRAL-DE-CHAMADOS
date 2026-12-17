@@ -44,6 +44,7 @@ spec:
             - {name: PORT, value: "8000"}
             - {name: FLASK_DEBUG, value: "0"}
             - {name: SESSION_COOKIE_SECURE, value: "1"}
+            - {name: TRUST_PROXY_COUNT, value: "1"}
             - {name: DADOS_DEMO, value: "0"}
             - {name: AUTH_API_URL, value: "http://centralservicos-api.prd-central-servicos.svc.cluster.local"}
             - {name: AUTH_API_HOST, value: "central.hospitalriogrande.com.br"}

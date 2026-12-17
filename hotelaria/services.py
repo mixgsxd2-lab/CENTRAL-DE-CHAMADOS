@@ -11,6 +11,7 @@ apareça imediatamente na Central de Hotelaria.
 from datetime import timedelta
 
 from db import get_db
+from realtime import notificar_hotelaria
 from timeutils import agora, para_texto
 from andares import andar_do_leito
 from hotelaria.models import SERVICOS, STATUS_PENDENTE, CONFIRMACAO_NA, chamado_to_dict
@@ -58,4 +59,5 @@ def criar_chamado_hotelaria(leito, servico, descricao, origem="hotelaria", andar
         cursor.execute("SELECT * FROM hotelaria_chamados WHERE id = %s", (chamado_id,))
         row = cursor.fetchone()
 
+    notificar_hotelaria("criado", chamado_id=chamado_id, andar=andar)
     return chamado_to_dict(row)

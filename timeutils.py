@@ -35,6 +35,18 @@ def parse_dt(texto):
     return datetime.fromisoformat(texto)
 
 
+def validar_data_iso(texto):
+    """Retorna a string `YYYY-MM-DD` se for uma data ISO válida, ou None."""
+    valor = (texto or "").strip()
+    if len(valor) != 10:
+        return None
+    try:
+        datetime.strptime(valor, "%Y-%m-%d")
+        return valor
+    except ValueError:
+        return None
+
+
 def formata_data_br(dt):
     if dt is None:
         return None

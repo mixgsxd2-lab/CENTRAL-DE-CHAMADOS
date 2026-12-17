@@ -7,7 +7,8 @@ from flask import (
 )
 
 from db import get_db
-from ratelimit import permitido as rate_limit_permitido
+from ratelimit import esta_bloqueado, limpar_chave, registrar_falha
+from realtime import notificar_acesso
 from andares import andar_label, leito_valido as _leito_valido_andares
 from auth_api import destino_seguro_pos_login, resumo_usuario_header
 from enfermagem.acesso import conceder_acesso, obter_token, token_valido
@@ -101,6 +102,7 @@ def paciente_inicio():
         if not leito_ativo(andar, leito):
             return render_template("enfermagem/qr_desativado.html"), 200
         conceder_acesso(andar, leito)
+        notificar_acesso("liberado", andar=andar, leito=leito)
         return _sem_cache(redirect(url_for("enfermagem_pages.paciente_inicio")))
     return _tela_paciente()
 
@@ -128,10 +130,12 @@ def acompanhar_hotelaria(chamado_id):
     antiga tela /hotelaria/paciente."""
     db = get_db()
     with db.cursor() as cursor:
-        cursor.execute("SELECT id FROM hotelaria_chamados WHERE id = %s", (chamado_id,))
+        cursor.execute("SELECT id, andar, leito FROM hotelaria_chamados WHERE id = %s", (chamado_id,))
         row = cursor.fetchone()
     if row is None:
         abort(404, description="Chamado não encontrado.")
+    if row["leito"] != g.acesso_paciente["leito"] or (row["andar"] and row["andar"] != g.acesso_paciente["andar"]):
+        return render_template("erro.html", codigo=403, mensagem="Este chamado pertence a outro leito."), 403
     return _sem_cache(render_template("enfermagem/acompanhar_hotelaria.html", chamado_id=chamado_id))
 
 
@@ -140,10 +144,12 @@ def acompanhar_hotelaria(chamado_id):
 def acompanhar(chamado_id):
     db = get_db()
     with db.cursor() as cursor:
-        cursor.execute("SELECT id FROM enfermagem_chamados WHERE id = %s", (chamado_id,))
+        cursor.execute("SELECT id, andar, leito FROM enfermagem_chamados WHERE id = %s", (chamado_id,))
         row = cursor.fetchone()
     if row is None:
         abort(404, description="Chamado não encontrado.")
+    if (row["andar"], row["leito"]) != (g.acesso_paciente["andar"], g.acesso_paciente["leito"]):
+        return render_template("erro.html", codigo=403, mensagem="Este chamado pertence a outro leito."), 403
     return _sem_cache(render_template("enfermagem/acompanhar.html", chamado_id=chamado_id))
 
 
@@ -154,25 +160,32 @@ def acompanhar(chamado_id):
 @pages_bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        if not rate_limit_permitido(f"enfermagem:{request.remote_addr}"):
+        usuario = request.form.get("usuario", "").strip()
+        senha = request.form.get("senha", "").strip()
+        ip = request.remote_addr or "desconhecido"
+        chave_ip = f"enfermagem:ip:{ip}"
+        chave_usr = f"enfermagem:usr:{ip}:{usuario.lower()}"
+
+        if esta_bloqueado(chave_ip, max_tentativas=40) or esta_bloqueado(chave_usr, max_tentativas=8):
             flash("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.")
             return render_template("enfermagem/login.html"), 429
 
-        usuario = request.form.get("usuario", "").strip()
-        senha = request.form.get("senha", "").strip()
         perfil, erro = autenticar_usuario_com_motivo(usuario, senha)
         if perfil is not None:
+            limpar_chave(chave_usr)
             registrar_sessao_enfermagem(perfil)
             padrao = url_for("enfermagem_pages.central")
             proximo = destino_seguro_pos_login(request.args.get("proximo"), padrao)
             if not perfil["pode_configurar"] and proximo.startswith("/enfermagem/configuracoes"):
                 proximo = padrao
             return redirect(proximo)
+        registrar_falha(chave_ip)
+        registrar_falha(chave_usr)
         flash(erro or "Usuário ou senha inválidos.")
     return render_template("enfermagem/login.html")
 
 
-@pages_bp.route("/logout")
+@pages_bp.route("/logout", methods=["POST"])
 def logout():
     limpar_sessao_enfermagem()
     return redirect(url_for("portal.inicio"))

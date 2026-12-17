@@ -15,7 +15,7 @@
     { chave: "finalizado", rotulo: "Finalizado" },
   ];
 
-  const filtros = {};
+  const filtros = { periodo: "30dias" };
   const filtroBusca = document.getElementById("filtroBusca");
   const filtroServico = document.getElementById("filtroServico");
   const filtroStatus = document.getElementById("filtroStatus");
@@ -107,10 +107,13 @@
   document.getElementById("botaoLimparFiltrosDash").addEventListener("click", () => {
     TODOS_OS_CAMPOS.forEach((el) => { el.value = ""; });
     Object.keys(filtros).forEach((chave) => delete filtros[chave]);
-    seletor.marcar("");
+    filtros.periodo = "30dias";
+    seletor.marcar("30dias");
     renderFiltrosAtivos();
     carregar();
   });
 
-  HRG.pollWhileVisible(carregar, 30000);
+  HRG.ouvirEventos("/hotelaria/api/eventos", carregar, {
+    eventos: ["hotelaria"],
+  });
 })();

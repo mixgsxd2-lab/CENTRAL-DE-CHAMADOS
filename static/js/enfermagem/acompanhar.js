@@ -191,16 +191,14 @@
     return `${c.status}|${c.avaliacao}|${c.detalhe}|${c.profissional_paciente || ""}`;
   }
 
-  // Atualização em quase tempo real por polling — sem depender de nenhuma
-  // biblioteca externa de WebSocket. Pausa quando a aba não está visível.
-  // Só redesenha quando algo visível mudou (status/avaliação), para não
-  // apagar as estrelas/comentário que o paciente estiver preenchendo.
-  HRG.pollWhileVisible(async () => {
+  // Tempo real via SSE dedicado a este chamado: atualiza instantaneamente
+  // quando a enfermagem assume ou finaliza, sem polling constante.
+  HRG.ouvirEventos(`/api/enfermagem/chamados/${chamadoId}/eventos`, async () => {
     const dados = await buscar();
     if (dados) {
       chamado = dados;
       mostrarAvisoSemConexao(false);
       if (detectorEstado(snapshot(chamado))) render();
     }
-  }, 5000);
+  }, { eventos: ["enfermagem"] });
 })();

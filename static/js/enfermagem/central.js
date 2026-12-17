@@ -366,10 +366,13 @@
   HRG.fecharComEsc(() => fundoModal.classList.contains("aberto"), fecharModal);
 
   // ---------------------------------------------------------------------
-  // Atualização em quase tempo real por polling. O tempo de espera de
-  // cada chamado avança sozinho (e pode cruzar o SLA da faixa), então a
-  // lista precisa ser reconsultada periodicamente mesmo sem nenhuma ação
-  // nova de ninguém. Pausa quando a aba não está visível.
+  // Atualização em tempo real via SSE (/api/enfermagem/eventos): zero
+  // requisições quando nada muda. Só faz um refresh suave a cada 60s caso
+  // haja chamados ativos na fila (para atualizar tempos de espera/SLA).
   // ---------------------------------------------------------------------
-  HRG.pollWhileVisible(carregarTudo, 5000);
+  HRG.ouvirEventos("/api/enfermagem/eventos", carregarTudo, {
+    eventos: ["enfermagem"],
+    relogioMs: 60000,
+    deveAtualizarRelogio: () => ultimaListaConhecida.length > 0,
+  });
 })();

@@ -15,7 +15,7 @@
     { chave: "baixa", rotulo: "Baixo" },
   ];
 
-  const filtros = {};
+  const filtros = { periodo: "30dias" };
   const filtroBusca = document.getElementById("filtroBusca");
   const filtroStatus = document.getElementById("filtroStatus");
   const filtroPrioridade = document.getElementById("filtroPrioridade");
@@ -106,12 +106,14 @@
   document.getElementById("botaoLimparFiltrosDash").addEventListener("click", () => {
     TODOS_OS_CAMPOS.forEach((el) => { el.value = ""; });
     Object.keys(filtros).forEach((chave) => delete filtros[chave]);
-    seletor.marcar("");
+    filtros.periodo = "30dias";
+    seletor.marcar("30dias");
     renderFiltrosAtivos();
     carregar();
   });
 
-  // `pollWhileVisible` já faz a primeira chamada imediatamente, então não é
-  // preciso chamar `carregar()` de novo aqui antes de agendar o polling.
-  HRG.pollWhileVisible(carregar, 30000);
+  // Tempo real via SSE: carrega na abertura e atualiza só quando chega evento.
+  HRG.ouvirEventos("/api/enfermagem/eventos", carregar, {
+    eventos: ["enfermagem"],
+  });
 })();
