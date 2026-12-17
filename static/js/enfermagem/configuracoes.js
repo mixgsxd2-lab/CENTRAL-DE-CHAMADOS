@@ -74,7 +74,7 @@
       botao.setAttribute("aria-pressed", String(novoAtivo));
       atualizarResumo();
     } catch (e) {
-      alert(e.message || "Não foi possível atualizar o leito.");
+      HRG.toast(e.message || "Não foi possível atualizar o leito.", "erro");
     } finally {
       botao.disabled = false;
     }

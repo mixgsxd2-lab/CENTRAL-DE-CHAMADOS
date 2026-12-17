@@ -11,8 +11,8 @@
   // Prioridade na escala de azuis da paleta: quanto mais grave, mais escuro.
   const FAIXAS_PRIORIDADE = [
     { chave: "critica", rotulo: "Crítico", cor: P[0], rodape: ["crítico", "críticos"] },
-    { chave: "media", rotulo: "Médio" },
-    { chave: "baixa", rotulo: "Baixo" },
+    { chave: "media", rotulo: "Médio", cor: P[2] },
+    { chave: "baixa", rotulo: "Baixo", cor: P[4] },
   ];
 
   const filtros = { periodo: "30dias" };
