@@ -94,17 +94,30 @@ class AutenticacaoModulo:
 
         return None
 
-    def autenticar_com_motivo(self, usuario, senha):
-        """Valida credenciais (contas locais e/ou API Central) e retorna `(perfil, mensagem_erro)`."""
+    def _eh_usuario_admin_local(self, usuario_limpo):
+        admin_usuario = current_app.config.get(self.config_admin_usuario) or ""
+        return bool(admin_usuario) and _comparar_seguro(usuario_limpo.lower(), admin_usuario.lower())
+
+    def autenticar_detalhado(self, usuario, senha):
+        """Valida credenciais (contas locais e/ou API Central) e retorna
+        `(perfil, mensagem_erro, categoria)`.
+
+        `categoria`: `"credenciais"` | `"aviso"` | `"indisponivel"` | `None`.
+        """
         usuario_limpo = (usuario or "").strip()
         senha_limpa = (senha or "").strip()
         if not usuario_limpo or not senha_limpa:
-            return None, "Usuário ou senha inválidos."
+            return None, "Usuário ou senha inválidos.", "credenciais"
 
-        if current_app.config.get("AUTH_API_ALLOW_LOCAL_FALLBACK", True):
+        fallback_local = current_app.config.get("AUTH_API_ALLOW_LOCAL_FALLBACK", True)
+        if fallback_local:
             perfil_local = self._autenticar_local(usuario_limpo, senha_limpa)
             if perfil_local is not None:
-                return perfil_local, None
+                return perfil_local, None, None
+            # Conta administrativa local (ex.: Admin / Enfermagem) com senha incorreta:
+            # não envia para a API externa para evitar falsos erros de indisponibilidade.
+            if self._eh_usuario_admin_local(usuario_limpo):
+                return None, "Usuário ou senha inválidos.", "credenciais"
 
         if api_configurada():
             resultado = autenticar_via_api(usuario_limpo, senha_limpa)
@@ -119,10 +132,15 @@ class AutenticacaoModulo:
                     "api_user_id": resultado.dados.get("id"),
                     "roles": resultado.dados.get("roles", []),
                     "permissions": resultado.dados.get("permissions", []),
-                }, None
-            return None, resultado.erro or "Usuário ou senha inválidos."
+                }, None, None
+            return None, resultado.erro or "Usuário ou senha inválidos.", resultado.categoria
 
-        return None, "Usuário ou senha inválidos."
+        return None, "Usuário ou senha inválidos.", "credenciais"
+
+    def autenticar_com_motivo(self, usuario, senha):
+        """Valida credenciais (contas locais e/ou API Central) e retorna `(perfil, mensagem_erro)`."""
+        perfil, erro, _categoria = self.autenticar_detalhado(usuario, senha)
+        return perfil, erro
 
     def autenticar(self, usuario, senha):
         perfil, _erro = self.autenticar_com_motivo(usuario, senha)
@@ -227,10 +245,10 @@ class AutenticacaoModulo:
             chave_usr = f"{self.prefixo}:usr:{ip}:{usuario.lower()}"
 
             if esta_bloqueado(chave_ip, max_tentativas=40) or esta_bloqueado(chave_usr, max_tentativas=8):
-                flash("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.")
+                flash("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.", "aviso")
                 return render_template(self.template_login), 429
 
-            perfil, erro = self.autenticar_com_motivo(usuario, senha)
+            perfil, erro, categoria = self.autenticar_detalhado(usuario, senha)
             if perfil is not None:
                 limpar_chave(chave_usr)
                 self.registrar_sessao(perfil)
@@ -239,7 +257,8 @@ class AutenticacaoModulo:
                 if not perfil["pode_configurar"] and proximo.startswith(self.prefixo_configuracoes):
                     proximo = padrao
                 return redirect(proximo)
-            registrar_falha(chave_ip)
-            registrar_falha(chave_usr)
-            flash(erro or "Usuário ou senha inválidos.")
+            if categoria != "indisponivel":
+                registrar_falha(chave_ip)
+                registrar_falha(chave_usr)
+            flash(erro or "Usuário ou senha inválidos.", categoria or "credenciais")
         return render_template(self.template_login)

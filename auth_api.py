@@ -31,6 +31,7 @@ class ResultadoAuthAPI:
     status_http: int | None
     dados: dict | None = None
     erro: str | None = None
+    categoria: str = "credenciais"  # "credenciais" | "aviso" | "indisponivel"
 
 
 def api_configurada(cfg=None):
@@ -76,14 +77,26 @@ def autenticar_via_api(identificador, senha, cfg=None):
     cfg = cfg or current_app.config
     base_url = (cfg.get("AUTH_API_URL") or "").strip().rstrip("/")
     if not base_url:
-        return ResultadoAuthAPI(ok=False, status_http=None, erro="API de autenticação não configurada.")
+        return ResultadoAuthAPI(
+            ok=False, status_http=None,
+            erro="API de autenticação não configurada.",
+            categoria="indisponivel",
+        )
 
     identificador = (identificador or "").strip()
     senha = (senha or "").strip()
     if not identificador or not senha:
-        return ResultadoAuthAPI(ok=False, status_http=422, erro="Informe usuário/e-mail e senha.")
+        return ResultadoAuthAPI(
+            ok=False, status_http=422,
+            erro="Informe usuário/e-mail e senha.",
+            categoria="credenciais",
+        )
     if len(identificador) > MAX_IDENTIFICADOR:
-        return ResultadoAuthAPI(ok=False, status_http=422, erro="Usuário ou e-mail muito longo.")
+        return ResultadoAuthAPI(
+            ok=False, status_http=422,
+            erro="Usuário ou e-mail muito longo.",
+            categoria="credenciais",
+        )
 
     device_name = (cfg.get("AUTH_API_DEVICE_NAME") or "central-de-chamados").strip()[:MAX_DEVICE_NAME]
     campo_id = "email" if "@" in identificador else "usuario"
@@ -97,6 +110,7 @@ def autenticar_via_api(identificador, senha, cfg=None):
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
+        "User-Agent": f"CentralDeChamados/{device_name}",
     }
     if cfg.get("AUTH_API_HOST"):
         headers["Host"] = cfg["AUTH_API_HOST"]
@@ -119,47 +133,68 @@ def autenticar_via_api(identificador, senha, cfg=None):
         payload = _extrair_json(exc.read())
         mensagem_api = (payload.get("message") or "").strip()
 
-        if status == 401:
-            return ResultadoAuthAPI(ok=False, status_http=401, erro="Usuário ou senha inválidos.")
+        if status in (400, 401, 404, 422):
+            return ResultadoAuthAPI(
+                ok=False,
+                status_http=status,
+                erro="Usuário ou senha inválidos.",
+                categoria="credenciais",
+            )
         if status == 403:
+            if payload:
+                return ResultadoAuthAPI(
+                    ok=False,
+                    status_http=403,
+                    erro=mensagem_api or "Usuário inativo ou sem permissão. Entre em contato com o suporte.",
+                    categoria="aviso",
+                )
+            logger.warning("API Central retornou HTTP 403 sem corpo JSON no login (possível bloqueio de proxy/WAF).")
             return ResultadoAuthAPI(
                 ok=False,
                 status_http=403,
-                erro=mensagem_api or "Usuário inativo. Entre em contato com o suporte.",
+                erro="Serviço de autenticação temporariamente indisponível. Tente novamente em instantes.",
+                categoria="indisponivel",
             )
-        if status == 422:
-            # 422 pode ser "Não existe um usuário com esse email." ou erro de campo.
-            if payload.get("errors"):
-                return ResultadoAuthAPI(ok=False, status_http=422, erro=mensagem_api or "Dados de login inválidos.")
-            return ResultadoAuthAPI(ok=False, status_http=422, erro="Usuário ou senha inválidos.")
         if status == 429:
             return ResultadoAuthAPI(
                 ok=False,
                 status_http=429,
                 erro="Muitas tentativas de login. Aguarde um momento e tente novamente.",
+                categoria="aviso",
             )
 
-        logger.warning("API Central retornou HTTP %s no login.", status)
+        logger.warning("API Central retornou HTTP %s no login (mensagem=%r).", status, mensagem_api[:120])
         return ResultadoAuthAPI(
             ok=False,
             status_http=status,
             erro="Serviço de autenticação temporariamente indisponível. Tente novamente em instantes.",
+            categoria="indisponivel",
         )
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        logger.warning("Falha de comunicação com a API Central (%s): %s", url, type(exc).__name__)
+        motivo = getattr(exc, "reason", None) or str(exc)
+        logger.warning("Falha de comunicação com a API Central (%s): %s (%s)", url, type(exc).__name__, motivo)
         return ResultadoAuthAPI(
             ok=False,
             status_http=None,
             erro="Serviço de autenticação temporariamente indisponível. Tente novamente em instantes.",
+            categoria="indisponivel",
         )
 
     dados = payload.get("data") if isinstance(payload, dict) else None
     if status != 200 or not isinstance(dados, dict) or not dados.get("token"):
+        if isinstance(payload, dict) and payload.get("success") is False:
+            return ResultadoAuthAPI(
+                ok=False,
+                status_http=status,
+                erro="Usuário ou senha inválidos.",
+                categoria="credenciais",
+            )
         logger.warning("Resposta inesperada da API Central no login (HTTP %s).", status)
         return ResultadoAuthAPI(
             ok=False,
             status_http=status,
-            erro="Resposta inválida do serviço de autenticação.",
+            erro="Serviço de autenticação temporariamente indisponível. Tente novamente em instantes.",
+            categoria="indisponivel",
         )
 
     user_obj = dados.get("user") if isinstance(dados.get("user"), dict) else {}

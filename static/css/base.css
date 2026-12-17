@@ -687,6 +687,13 @@ svg {
   font-weight: 600;
 }
 
+.erro-login-aviso,
+.erro-login-indisponivel {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
 .link-voltar-login {
   display: inline-block;
   margin-top: 16px;

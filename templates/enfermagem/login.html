@@ -7,9 +7,10 @@
     <h2>Acesso restrito</h2>
     <p class="legenda">Central de Chamados — Central &amp; Dashboard</p>
 
-    {% with mensagens = get_flashed_messages() %}
+    {% with mensagens = get_flashed_messages(with_categories=True) %}
       {% if mensagens %}
-        <div class="erro-login">{{ mensagens[0] }}</div>
+        {% set categoria, texto = mensagens[0] %}
+        <div class="erro-login erro-login-{{ categoria }}" role="alert">{{ texto }}</div>
       {% endif %}
     {% endwith %}
 
