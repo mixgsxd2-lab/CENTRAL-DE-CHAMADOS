@@ -15,7 +15,11 @@ from timeutils import (
     agrupar_por_dia, agrupar_por_hora, serie_periodo, inicio_janela_24h, validar_data_iso,
 )
 from andares import ANDARES, leito_valido
-from ratelimit import esta_bloqueado, limpar_chave, registrar_falha
+from ratelimit import esta_bloqueado, limpar_chave, permitido as rate_limit_permitido, registrar_falha
+from push_service import (
+    desativar_inscricao, enviar_push_teste, salvar_inscricao,
+    validar_inscricao_payload, web_push_habilitado,
+)
 from realtime import notificar_hotelaria, stream_sse
 from hotelaria.models import (
     SERVICOS, META_ESPERA_MIN,
@@ -804,6 +808,64 @@ def eventos_chamado_hotelaria(chamado_id):
     if not autorizado_equipe and not _paciente_dono_hotelaria(row.get("andar"), row.get("leito")):
         return jsonify({"erro": "Sem permissão para acompanhar este chamado."}), 403
     return stream_sse([f"hotelaria:chamado:{chamado_id}"])
+
+
+# ---------------------------------------------------------------------------
+# Notificações Web Push (Hotelaria)
+# ---------------------------------------------------------------------------
+@hotelaria_api.route("/push/config", methods=["GET"])
+@login_requerido
+def push_config_hotelaria():
+    habilitado = web_push_habilitado(current_app.config)
+    resposta = jsonify({
+        "habilitado": habilitado,
+        "vapid_public_key": current_app.config.get("VAPID_PUBLIC_KEY") if habilitado else None,
+    })
+    resposta.headers["Cache-Control"] = "no-store"
+    return resposta
+
+
+@hotelaria_api.route("/push/inscrever", methods=["POST"])
+@login_requerido
+def push_inscrever_hotelaria():
+    if not web_push_habilitado(current_app.config):
+        return jsonify({"erro": "Notificações Web Push não estão habilitadas no servidor."}), 503
+    usuario = session.get("hotelaria_usuario") or "Equipe de Hotelaria"
+    chave_rl = f"push_inscrever:hotelaria:{request.remote_addr or ''}:{usuario.lower()}"
+    if not rate_limit_permitido(chave_rl, max_tentativas=20, janela_segundos=60):
+        return jsonify({"erro": "Muitas tentativas de inscrição. Aguarde um momento."}), 429
+    dados = request.get_json(silent=True)
+    inscricao, erro = validar_inscricao_payload(dados)
+    if erro:
+        return jsonify({"erro": erro}), 400
+    andares_permitidos = andares_permitidos_sessao()
+    salvar_inscricao("hotelaria", usuario, andares_permitidos, inscricao)
+    return jsonify({"inscrito": True}), 201
+
+
+@hotelaria_api.route("/push/desinscrever", methods=["POST"])
+@login_requerido
+def push_desinscrever_hotelaria():
+    dados = request.get_json(silent=True)
+    endpoint = dados.get("endpoint") if isinstance(dados, dict) else None
+    usuario = session.get("hotelaria_usuario") or "Equipe de Hotelaria"
+    desativar_inscricao("hotelaria", usuario, endpoint)
+    return jsonify({"inscrito": False})
+
+
+@hotelaria_api.route("/push/testar", methods=["POST"])
+@login_requerido
+def push_testar_hotelaria():
+    usuario = session.get("hotelaria_usuario") or "Equipe de Hotelaria"
+    chave_rl = f"push_teste:hotelaria:{request.remote_addr or ''}:{usuario.lower()}"
+    if not rate_limit_permitido(chave_rl, max_tentativas=5, janela_segundos=60):
+        return jsonify({"erro": "Aguarde um minuto antes de enviar mais testes de notificação."}), 429
+    dados = request.get_json(silent=True)
+    endpoint = dados.get("endpoint") if isinstance(dados, dict) else None
+    ok, erro = enviar_push_teste(current_app._get_current_object(), "hotelaria", usuario, endpoint)
+    if not ok:
+        return jsonify({"erro": erro}), 400
+    return jsonify({"enviado": True})
 
 
 def iniciar_tarefa_background(app):

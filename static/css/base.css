@@ -449,6 +449,23 @@ svg {
   background: var(--critica);
 }
 
+.hrg-toast-alerta-critico {
+  background: var(--critica);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.hrg-toast-clicavel {
+  pointer-events: auto;
+  cursor: pointer;
+  border: none;
+  font-family: inherit;
+  width: 100%;
+}
+
+.hrg-toast-clicavel:hover {
+  filter: brightness(1.06);
+}
+
 .hrg-toast-sucesso {
   background: var(--sucesso);
 }
@@ -1855,12 +1872,14 @@ svg {
   html.sidebar-colapsada-pref .app-admin .sidebar-secao,
   html.sidebar-colapsada-pref .app-admin .sidebar-nav a span,
   html.sidebar-colapsada-pref .app-admin .sidebar-instalar span,
+  html.sidebar-colapsada-pref .app-admin .sidebar-acao-alerta span,
   html.sidebar-colapsada-pref .app-admin .sidebar-usuario-meta,
   .app-admin.sidebar-colapsada .sidebar-titulos,
   .app-admin.sidebar-colapsada .sidebar-unidade-texto,
   .app-admin.sidebar-colapsada .sidebar-secao,
   .app-admin.sidebar-colapsada .sidebar-nav a span,
   .app-admin.sidebar-colapsada .sidebar-instalar span,
+  .app-admin.sidebar-colapsada .sidebar-acao-alerta span,
   .app-admin.sidebar-colapsada .sidebar-usuario-meta {
     display: none;
   }
@@ -1906,10 +1925,18 @@ svg {
   }
 
   html.sidebar-colapsada-pref .app-admin .sidebar-instalar,
-  .app-admin.sidebar-colapsada .sidebar-instalar {
+  html.sidebar-colapsada-pref .app-admin .sidebar-acao-alerta,
+  .app-admin.sidebar-colapsada .sidebar-instalar,
+  .app-admin.sidebar-colapsada .sidebar-acao-alerta {
     width: 44px;
     height: 40px;
     padding: 0;
+  }
+
+  html.sidebar-colapsada-pref .app-admin .sidebar-alertas-linha,
+  .app-admin.sidebar-colapsada .sidebar-alertas-linha {
+    flex-direction: column;
+    align-items: center;
   }
 
   html.sidebar-colapsada-pref .app-admin .sidebar-usuario,
@@ -2109,6 +2136,125 @@ svg {
 .sidebar-instalar svg {
   width: 15px;
   height: 15px;
+}
+
+.sidebar-alertas-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-alertas-linha {
+  display: flex;
+  gap: 6px;
+}
+
+.sidebar-acao-alerta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--borda);
+  background: #f8fafc;
+  color: var(--texto);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-acao-alerta:hover {
+  background: var(--primaria-clara);
+  border-color: var(--primaria-suave);
+  color: var(--primaria-escura);
+}
+
+.sidebar-acao-alerta.ativo {
+  background: var(--baixa-fundo);
+  border-color: #b7e4cf;
+  color: var(--baixa);
+}
+
+.sidebar-acao-alerta.silenciado {
+  background: var(--critica-fundo);
+  border-color: #f4c7c3;
+  color: var(--critica);
+}
+
+.sidebar-acao-alerta svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.banner-push {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--primaria-clara) 0%, #f8fbff 100%);
+  border: 1px solid var(--primaria-suave);
+  flex-wrap: wrap;
+}
+
+.banner-push-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+  flex: 1;
+}
+
+.banner-push-texto strong {
+  font-size: 0.88rem;
+  color: var(--texto);
+}
+
+.banner-push-texto span {
+  font-size: 0.78rem;
+  color: var(--texto-suave);
+}
+
+.banner-push-acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.banner-push-fechar {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--texto-suave);
+  cursor: pointer;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.banner-push-fechar:hover {
+  background: rgba(31, 41, 55, 0.06);
+  color: var(--texto);
+}
+
+@keyframes pulsoNovoChamado {
+  0% { box-shadow: 0 0 0 0 rgba(92, 143, 196, 0.45); }
+  70% { box-shadow: 0 0 0 10px rgba(92, 143, 196, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(92, 143, 196, 0); }
+}
+
+.cartao-recem-chegado {
+  animation: pulsoNovoChamado 1.4s ease-out 3;
 }
 
 .sidebar-usuario {

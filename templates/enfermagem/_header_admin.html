@@ -59,6 +59,23 @@
   </nav>
 
   <div class="sidebar-rodape">
+    <div class="sidebar-alertas-grupo">
+      <button type="button" class="sidebar-acao-alerta" data-alternar-push title="Ativar notificações" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>Ativar notificações</span>
+      </button>
+      <div class="sidebar-alertas-linha">
+        <button type="button" class="sidebar-acao-alerta secundario" data-alternar-som title="Silenciar alerta sonoro" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span>Som ativo</span>
+        </button>
+        <button type="button" class="sidebar-acao-alerta secundario" data-testar-notificacao title="Testar alerta (som, vibração e push)" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Testar</span>
+        </button>
+      </div>
+    </div>
+
     <button type="button" class="sidebar-instalar" data-instalar-pwa title="Instalar aplicativo" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       <span>Instalar aplicativo</span>

@@ -5,6 +5,11 @@ import unicodedata
 from flask import Blueprint, abort, current_app, g, jsonify, request, session, url_for
 
 from db import get_db
+from push_service import (
+    desativar_inscricao, disparar_push_enfermagem, enviar_push_teste,
+    salvar_inscricao, validar_inscricao_payload, web_push_habilitado,
+)
+from ratelimit import permitido as rate_limit_permitido
 from realtime import notificar_acesso, notificar_enfermagem, stream_sse
 from timeutils import (
     agora, para_texto, limite_periodo, janela_comparativa_anterior,
@@ -375,7 +380,9 @@ def criar_chamado():
 
     chamado = _buscar_ou_404(chamado_id)
     notificar_enfermagem("criado", chamado_id=chamado_id, andar=chamado.andar)
-    payload = _payload_para_paciente(chamado_to_dict(chamado))
+    dados_chamado = chamado_to_dict(chamado)
+    disparar_push_enfermagem(current_app._get_current_object(), dados_chamado)
+    payload = _payload_para_paciente(dados_chamado)
     payload["encaminhado_hotelaria"] = False
     return jsonify(payload), 201
 
@@ -945,3 +952,61 @@ def eventos_acesso_paciente():
         return dados.get("andar") == andar_pac and dados.get("leito") == leito_pac
 
     return stream_sse(["enfermagem:acesso"], filtro=filtro)
+
+
+# ---------------------------------------------------------------------------
+# Notificações Web Push (Enfermagem)
+# ---------------------------------------------------------------------------
+@api_bp.route("/push/config", methods=["GET"])
+@login_requerido
+def push_config_enfermagem():
+    habilitado = web_push_habilitado(current_app.config)
+    resposta = jsonify({
+        "habilitado": habilitado,
+        "vapid_public_key": current_app.config.get("VAPID_PUBLIC_KEY") if habilitado else None,
+    })
+    resposta.headers["Cache-Control"] = "no-store"
+    return resposta
+
+
+@api_bp.route("/push/inscrever", methods=["POST"])
+@login_requerido
+def push_inscrever_enfermagem():
+    if not web_push_habilitado(current_app.config):
+        return jsonify({"erro": "Notificações Web Push não estão habilitadas no servidor."}), 503
+    usuario = session.get("enfermagem_usuario") or "Equipe de Enfermagem"
+    chave_rl = f"push_inscrever:enfermagem:{request.remote_addr or ''}:{usuario.lower()}"
+    if not rate_limit_permitido(chave_rl, max_tentativas=20, janela_segundos=60):
+        return jsonify({"erro": "Muitas tentativas de inscrição. Aguarde um momento."}), 429
+    dados = request.get_json(silent=True)
+    inscricao, erro = validar_inscricao_payload(dados)
+    if erro:
+        return jsonify({"erro": erro}), 400
+    andares_permitidos = andares_permitidos_sessao()
+    salvar_inscricao("enfermagem", usuario, andares_permitidos, inscricao)
+    return jsonify({"inscrito": True}), 201
+
+
+@api_bp.route("/push/desinscrever", methods=["POST"])
+@login_requerido
+def push_desinscrever_enfermagem():
+    dados = request.get_json(silent=True)
+    endpoint = dados.get("endpoint") if isinstance(dados, dict) else None
+    usuario = session.get("enfermagem_usuario") or "Equipe de Enfermagem"
+    desativar_inscricao("enfermagem", usuario, endpoint)
+    return jsonify({"inscrito": False})
+
+
+@api_bp.route("/push/testar", methods=["POST"])
+@login_requerido
+def push_testar_enfermagem():
+    usuario = session.get("enfermagem_usuario") or "Equipe de Enfermagem"
+    chave_rl = f"push_teste:enfermagem:{request.remote_addr or ''}:{usuario.lower()}"
+    if not rate_limit_permitido(chave_rl, max_tentativas=5, janela_segundos=60):
+        return jsonify({"erro": "Aguarde um minuto antes de enviar mais testes de notificação."}), 429
+    dados = request.get_json(silent=True)
+    endpoint = dados.get("endpoint") if isinstance(dados, dict) else None
+    ok, erro = enviar_push_teste(current_app._get_current_object(), "enfermagem", usuario, endpoint)
+    if not ok:
+        return jsonify({"erro": erro}), 400
+    return jsonify({"enviado": True})

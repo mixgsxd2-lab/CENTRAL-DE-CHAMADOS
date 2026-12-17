@@ -5,4 +5,5 @@ psycogreen>=1.0.2
 qrcode==8.2
 tzdata
 cryptography
+pywebpush>=2.0.0
 psycopg2-binary

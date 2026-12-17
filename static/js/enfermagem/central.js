@@ -44,9 +44,11 @@
   // servidor pedimos a lista já sem finalizados (`status_ativos=1`).
   const filtros = { status: "", prioridade: "", status_ativos: "1" };
   let chamadoAbertoId = null;
+  let chamadoPendenteAbrir = parseInt(new URLSearchParams(window.location.search).get("chamado") || "", 10) || null;
   let atribuicaoAberta = false;
   let rascunhoProfissional = "";
   let ultimaListaConhecida = [];
+  const idsRecemChegados = new Set();
   const usuarioLogadoNome = (modalChamado && modalChamado.dataset.usuarioNome || "").replace(/\s+/g, " ").trim();
   const usuarioLogadoOrigem = (modalChamado && modalChamado.dataset.usuarioOrigem || "").trim();
   const RE_NOME_PROFISSIONAL = /^\p{L}[\p{L}\s'’.-]{1,119}$/u;
@@ -73,9 +75,25 @@
       document.getElementById("statCriticos").textContent = dados.contadores.criticos;
       document.getElementById("statAtrasados").textContent = dados.contadores.atrasados;
       document.getElementById("statFinalizadosHoje").textContent = dados.contadores.finalizados_hoje;
+      HRG.atualizarBadgeApp(dados.contadores.pendentes);
 
       const novos = detectorNovosChamados(dados.fila || []);
-      if (novos.length) HRG.tocarAlertaNovoChamado();
+      if (novos.length) {
+        const ordem = { critica: 0, media: 1, baixa: 2 };
+        const destaque = novos.slice().sort((a, b) => (ordem[a.prioridade] ?? 2) - (ordem[b.prioridade] ?? 2))[0];
+        novos.forEach((n) => {
+          idsRecemChegados.add(n.id);
+          setTimeout(() => idsRecemChegados.delete(n.id), 6500);
+        });
+        const msg = novos.length === 1
+          ? `${destaque.prioridade_emoji || "🔔"} Novo chamado ${destaque.prioridade_label} · Leito ${destaque.leito} (${destaque.categoria})`
+          : `${destaque.prioridade_emoji || "🔔"} ${novos.length} novos chamados recebidos (mais urgente: Leito ${destaque.leito})`;
+        HRG.notificarNovoChamado({
+          prioridade: destaque.prioridade,
+          mensagem: msg,
+          aoClicar: () => abrirModalPorId(destaque.id),
+        });
+      }
     } catch (e) {
       // Silencioso: o polling tenta de novo no próximo ciclo. Um erro aqui
       // não deve interromper a lista principal, que tem seu próprio tratamento.
@@ -102,6 +120,19 @@
     }
 
     ultimaListaConhecida = chamados;
+    if (chamadoPendenteAbrir) {
+      const alvo = chamados.find((c) => c.id === chamadoPendenteAbrir);
+      if (alvo) {
+        chamadoPendenteAbrir = null;
+        if (detectorLista(chamados)) renderLista(chamados);
+        abrirModal(alvo.id, chamados);
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, "", window.location.pathname);
+        }
+        return;
+      }
+    }
+
     if (!detectorLista(chamados)) return; // nada mudou desde o último ciclo — evita re-render/flicker
 
     renderLista(chamados);
@@ -145,8 +176,9 @@
   }
 
   function cartaoHtml(c) {
+    const classeNovo = idsRecemChegados.has(c.id) ? " cartao-recem-chegado" : "";
     return `
-      <button type="button" class="cartao-chamado-admin borda-${c.prioridade} surgir" data-id="${c.id}">
+      <button type="button" class="cartao-chamado-admin borda-${c.prioridade}${classeNovo} surgir" data-id="${c.id}">
         <div class="linha-cartao-admin">
           <span class="leito-etiqueta-admin">Leito ${escapeHtml(c.leito)}</span>
           <span class="selo-prioridade selo-${c.prioridade}">${c.prioridade_emoji} ${c.prioridade_label}</span>
@@ -508,6 +540,25 @@
   // requisições quando nada muda. Só faz um refresh suave a cada 60s caso
   // haja chamados ativos na fila (para atualizar tempos de espera/SLA).
   // ---------------------------------------------------------------------
+  async function abrirModalPorId(id) {
+    const encontrado = ultimaListaConhecida.find((c) => c.id === id);
+    if (encontrado) {
+      abrirModal(id, ultimaListaConhecida);
+      return;
+    }
+    chamadoPendenteAbrir = id;
+    await carregarLista();
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (ev) => {
+      const msg = ev.data;
+      if (msg && msg.tipo === "abrir_chamado" && msg.modulo === "enfermagem" && msg.chamado_id) {
+        abrirModalPorId(parseInt(msg.chamado_id, 10));
+      }
+    });
+  }
+
   HRG.ouvirEventos("/api/enfermagem/eventos", carregarTudo, {
     eventos: ["enfermagem"],
     relogioMs: 60000,

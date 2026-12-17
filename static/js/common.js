@@ -67,11 +67,19 @@ window.HRG = (function () {
     return containerToast;
   }
 
-  function toast(mensagem, tipo) {
+  function toast(mensagem, tipo, opcoes) {
+    const cfg = opcoes || {};
     const container = containerDeToast();
-    const item = document.createElement("div");
-    item.className = `hrg-toast hrg-toast-${tipo || "info"}`;
+    const item = document.createElement(cfg.aoClicar ? "button" : "div");
+    if (cfg.aoClicar) item.type = "button";
+    item.className = `hrg-toast hrg-toast-${tipo || "info"}${cfg.aoClicar ? " hrg-toast-clicavel" : ""}`;
     item.textContent = mensagem;
+    if (cfg.aoClicar) {
+      item.addEventListener("click", () => {
+        item.remove();
+        cfg.aoClicar();
+      });
+    }
     container.appendChild(item);
     // Duplo rAF garante que a transição CSS de entrada realmente anime
     // (o navegador precisa "ver" o estado inicial antes de mudar a classe).
@@ -79,7 +87,7 @@ window.HRG = (function () {
     setTimeout(() => {
       item.classList.remove("hrg-toast-visivel");
       setTimeout(() => item.remove(), 300);
-    }, 4500);
+    }, cfg.duracaoMs || 4500);
   }
 
   // ------------------------------------------------------------------
@@ -236,30 +244,100 @@ window.HRG = (function () {
   }
   prepararAudio();
 
-  function tocarAlertaNovoChamado() {
+  const CHAVE_SOM_SILENCIADO = "hrg_som_silenciado";
+
+  function somEstaSilenciado() {
+    try { return localStorage.getItem(CHAVE_SOM_SILENCIADO) === "1"; } catch (e) { return false; }
+  }
+
+  function definirSomSilenciado(silenciado) {
+    try { localStorage.setItem(CHAVE_SOM_SILENCIADO, silenciado ? "1" : "0"); } catch (e) {}
+  }
+
+  function tocarAlertaNovoChamado(prioridade, forcar) {
+    if (!forcar && somEstaSilenciado()) return;
     try {
       const ctx = obterContextoAudio();
       if (!ctx) return;
       if (ctx.state === "suspended") ctx.resume();
       const agora = ctx.currentTime;
-      // Dois bipes curtos — mais perceptível que um único tom, sem ser
-      // uma sirene contínua.
-      [0, 0.16].forEach((atraso) => {
+
+      // Padrões sonoros distintos por criticidade para reconhecimento imediato no plantão:
+      // - critica: 3 bipes urgentes alternando 988 Hz / 1175 Hz
+      // - media (ou padrão/Hotelaria): 2 bipes equilibrados em 880 Hz
+      // - baixa: 1 toque suave em 660 Hz
+      let sequencia;
+      if (prioridade === "critica") {
+        sequencia = [
+          { atraso: 0, freq: 988, dur: 0.14, ganho: 0.28 },
+          { atraso: 0.17, freq: 1175, dur: 0.14, ganho: 0.28 },
+          { atraso: 0.34, freq: 988, dur: 0.18, ganho: 0.3 },
+        ];
+      } else if (prioridade === "baixa") {
+        sequencia = [
+          { atraso: 0, freq: 660, dur: 0.16, ganho: 0.18 },
+        ];
+      } else {
+        sequencia = [
+          { atraso: 0, freq: 880, dur: 0.14, ganho: 0.22 },
+          { atraso: 0.16, freq: 880, dur: 0.14, ganho: 0.22 },
+        ];
+      }
+
+      sequencia.forEach((nota) => {
         const osc = ctx.createOscillator();
         const ganho = ctx.createGain();
         osc.type = "sine";
-        osc.frequency.value = 880;
-        ganho.gain.setValueAtTime(0.0001, agora + atraso);
-        ganho.gain.exponentialRampToValueAtTime(0.22, agora + atraso + 0.01);
-        ganho.gain.exponentialRampToValueAtTime(0.0001, agora + atraso + 0.14);
+        osc.frequency.value = nota.freq;
+        ganho.gain.setValueAtTime(0.0001, agora + nota.atraso);
+        ganho.gain.exponentialRampToValueAtTime(nota.ganho, agora + nota.atraso + 0.01);
+        ganho.gain.exponentialRampToValueAtTime(0.0001, agora + nota.atraso + nota.dur);
         osc.connect(ganho);
         ganho.connect(ctx.destination);
-        osc.start(agora + atraso);
-        osc.stop(agora + atraso + 0.15);
+        osc.start(agora + nota.atraso);
+        osc.stop(agora + nota.atraso + nota.dur + 0.01);
       });
     } catch (e) {
       // Web Audio pode estar bloqueado (política do navegador/ambiente) —
       // nunca deve quebrar a tela por causa disso.
+    }
+  }
+
+  function vibrarAlerta(prioridade) {
+    try {
+      if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+      const padroes = {
+        critica: [300, 120, 300, 120, 500],
+        media: [200, 100, 200],
+        baixa: [150],
+      };
+      navigator.vibrate(padroes[prioridade] || padroes.media);
+    } catch (e) {}
+  }
+
+  let tituloOriginalPagina = null;
+  function atualizarBadgeApp(total) {
+    const n = Math.max(0, parseInt(total, 10) || 0);
+    if (tituloOriginalPagina === null) tituloOriginalPagina = document.title;
+    document.title = n > 0 ? `(${n}) ${tituloOriginalPagina}` : tituloOriginalPagina;
+    try {
+      if (typeof navigator !== "undefined") {
+        if (n > 0 && typeof navigator.setAppBadge === "function") navigator.setAppBadge(n).catch(() => {});
+        else if (n === 0 && typeof navigator.clearAppBadge === "function") navigator.clearAppBadge().catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  function notificarNovoChamado(opcoes) {
+    const cfg = opcoes || {};
+    const prioridade = cfg.prioridade || "media";
+    tocarAlertaNovoChamado(prioridade);
+    vibrarAlerta(prioridade);
+    if (cfg.mensagem) {
+      toast(cfg.mensagem, prioridade === "critica" ? "alerta-critico" : "info", {
+        aoClicar: cfg.aoClicar,
+        duracaoMs: prioridade === "critica" ? 7000 : 5000,
+      });
     }
   }
 
@@ -418,6 +496,286 @@ window.HRG = (function () {
     els.forEach((el) => { el.textContent = saudacao; });
   }
 
+  // ------------------------------------------------------------------
+  // Notificações Push (Web Push VAPID + Notification API + Som/Vibração)
+  // ------------------------------------------------------------------
+  function base64UrlParaUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = window.atob(base64);
+    const saida = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) saida[i] = raw.charCodeAt(i);
+    return saida;
+  }
+
+  function ehIosSemPwa() {
+    const ua = navigator.userAgent || "";
+    const ehIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const standalone = Boolean(window.navigator.standalone) || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    return ehIos && !standalone;
+  }
+
+  function inicializarNotificacoesAdmin() {
+    const appAdmin = document.querySelector(".app-admin[data-push-modulo]");
+    if (!appAdmin) return;
+    const modulo = appAdmin.dataset.pushModulo;
+    if (modulo !== "enfermagem" && modulo !== "hotelaria") return;
+    const apiBase = modulo === "hotelaria" ? "/hotelaria/api/push" : "/api/enfermagem/push";
+
+    const botoesPush = () => document.querySelectorAll("[data-alternar-push]");
+    const botoesTestar = () => document.querySelectorAll("[data-testar-notificacao]");
+    const botoesSom = () => document.querySelectorAll("[data-alternar-som]");
+    const bannerPush = document.querySelector("[data-banner-push]");
+    const botaoFecharBanner = document.querySelector("[data-fechar-banner-push]");
+    const CHAVE_BANNER_OCULTO = `hrg_banner_push_oculto_${modulo}`;
+
+    let configServidor = { habilitado: false, vapid_public_key: null };
+    let inscricaoAtual = null;
+
+    function atualizarBotoesSom() {
+      const silenciado = somEstaSilenciado();
+      botoesSom().forEach((b) => {
+        b.classList.toggle("silenciado", silenciado);
+        b.setAttribute("aria-pressed", String(!silenciado));
+        const texto = b.querySelector("span");
+        if (texto) texto.textContent = silenciado ? "Som silenciado" : "Som ativo";
+        b.title = silenciado ? "Ativar alerta sonoro" : "Silenciar alerta sonoro";
+      });
+    }
+
+    function atualizarEstadoVisual() {
+      const suportaNotif = "Notification" in window;
+      const permissao = suportaNotif ? Notification.permission : "unsupported";
+      const ativo = permissao === "granted" && (Boolean(inscricaoAtual) || !configServidor.habilitado);
+
+      botoesPush().forEach((b) => {
+        b.classList.toggle("ativo", ativo);
+        b.setAttribute("aria-pressed", String(ativo));
+        const texto = b.querySelector("span");
+        if (permissao === "denied") {
+          if (texto) texto.textContent = "Notificações bloqueadas";
+          b.title = "Libere as notificações nas configurações do navegador";
+        } else if (ativo) {
+          if (texto) texto.textContent = "Notificações ativas";
+          b.title = "Clique para desativar notificações neste dispositivo";
+        } else {
+          if (texto) texto.textContent = "Ativar notificações";
+          b.title = "Ativar alertas push, som e vibração neste dispositivo";
+        }
+      });
+
+      botoesTestar().forEach((b) => {
+        b.hidden = !(ativo || permissao === "granted");
+      });
+
+      if (bannerPush) {
+        let ocultoPref = false;
+        try { ocultoPref = localStorage.getItem(CHAVE_BANNER_OCULTO) === "1"; } catch (e) {}
+        const deveMostrar = !ativo && !ocultoPref && permissao !== "denied" && (suportaNotif || ehIosSemPwa());
+        bannerPush.hidden = !deveMostrar;
+      }
+    }
+
+    async function obterRegistroSW() {
+      if (!("serviceWorker" in navigator)) return null;
+      try {
+        return await navigator.serviceWorker.ready;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function sincronizarInscricaoExistente() {
+      try {
+        const { dados } = await fetchJSON(`${apiBase}/config`);
+        configServidor = dados || configServidor;
+      } catch (e) {
+        configServidor = { habilitado: false, vapid_public_key: null };
+      }
+
+      if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window && Notification.permission === "granted") {
+        const reg = await obterRegistroSW();
+        if (reg && reg.pushManager) {
+          try {
+            const sub = await reg.pushManager.getSubscription();
+            if (sub) {
+              inscricaoAtual = sub;
+              if (configServidor.habilitado) {
+                fetchJSON(`${apiBase}/inscrever`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(sub.toJSON()),
+                }).catch(() => {});
+              }
+            }
+          } catch (e) {}
+        }
+      }
+      atualizarEstadoVisual();
+    }
+
+    async function ativarNotificacoes() {
+      if (ehIosSemPwa()) {
+        toast("No iPhone/iPad: toque em Compartilhar → Adicionar à Tela de Início e abra o aplicativo para ativar notificações.", "info", { duracaoMs: 7500 });
+        return;
+      }
+      if (!("Notification" in window)) {
+        toast("Este navegador não suporta notificações nativas.", "erro");
+        return;
+      }
+      if (Notification.permission === "denied") {
+        toast("Notificações bloqueadas neste navegador. Libere nas configurações do site.", "erro");
+        return;
+      }
+
+      const permissao = await Notification.requestPermission();
+      if (permissao !== "granted") {
+        atualizarEstadoVisual();
+        toast("Permissão de notificações não concedida.", "info");
+        return;
+      }
+
+      if (configServidor.habilitado && configServidor.vapid_public_key && "serviceWorker" in navigator && "PushManager" in window) {
+        const reg = await obterRegistroSW();
+        if (reg && reg.pushManager) {
+          try {
+            let sub = await reg.pushManager.getSubscription();
+            if (!sub) {
+              sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: base64UrlParaUint8Array(configServidor.vapid_public_key),
+              });
+            }
+            await fetchJSON(`${apiBase}/inscrever`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(sub.toJSON()),
+            });
+            inscricaoAtual = sub;
+            atualizarEstadoVisual();
+            tocarAlertaNovoChamado("media", true);
+            vibrarAlerta("media");
+            toast("Notificações push ativadas neste dispositivo.", "sucesso");
+            return;
+          } catch (err) {
+            toast(err.message || "Não foi possível registrar o push neste dispositivo.", "erro");
+            atualizarEstadoVisual();
+            return;
+          }
+        }
+      }
+
+      atualizarEstadoVisual();
+      tocarAlertaNovoChamado("media", true);
+      vibrarAlerta("media");
+      toast("Alertas sonoros, visuais e de vibração ativados.", "sucesso");
+    }
+
+    async function desativarNotificacoes(silencioso) {
+      const sub = inscricaoAtual;
+      inscricaoAtual = null;
+      if (sub) {
+        try {
+          await fetchJSON(`${apiBase}/desinscrever`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ endpoint: sub.endpoint }),
+            timeout: 2000,
+          });
+        } catch (e) {}
+        try { await sub.unsubscribe(); } catch (e) {}
+      }
+      atualizarEstadoVisual();
+      if (!silencioso) toast("Notificações push desativadas neste dispositivo.", "info");
+    }
+
+    async function testarNotificacao() {
+      tocarAlertaNovoChamado("critica", true);
+      vibrarAlerta("critica");
+
+      if (configServidor.habilitado && inscricaoAtual) {
+        try {
+          await fetchJSON(`${apiBase}/testar`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ endpoint: inscricaoAtual.endpoint }),
+          });
+          toast("Notificação push de teste enviada!", "sucesso");
+          return;
+        } catch (err) {
+          toast(err.message || "Não foi possível enviar o push de teste.", "erro");
+          return;
+        }
+      }
+
+      // Fallback local (ex.: ambiente de desenvolvimento sem chaves VAPID)
+      if ("Notification" in window && Notification.permission === "granted") {
+        const reg = await obterRegistroSW();
+        const titulo = `🔔 Teste de alerta · ${modulo === "hotelaria" ? "Hotelaria" : "Enfermagem"}`;
+        const opcoes = {
+          body: "Som, vibração e alerta visual funcionando neste dispositivo.",
+          icon: "/static/img/pwa-icon-192.png",
+          badge: "/static/img/pwa-icon-192.png",
+          tag: `teste-local-${modulo}`,
+          vibrate: [300, 120, 300, 120, 500],
+          data: { url: modulo === "hotelaria" ? "/hotelaria/central" : "/enfermagem/central", modulo },
+        };
+        if (reg && typeof reg.showNotification === "function") {
+          await reg.showNotification(titulo, opcoes);
+        } else {
+          try { new Notification(titulo, opcoes); } catch (e) {}
+        }
+        toast("Alerta de teste disparado (som + vibração + notificação).", "sucesso");
+      } else {
+        toast("Alerta de teste disparado (som + vibração).", "info");
+      }
+    }
+
+    botoesSom().forEach((b) => {
+      b.addEventListener("click", () => {
+        const novoEstado = !somEstaSilenciado();
+        definirSomSilenciado(novoEstado);
+        atualizarBotoesSom();
+        if (!novoEstado) tocarAlertaNovoChamado("baixa", true);
+      });
+    });
+
+    botoesPush().forEach((b) => {
+      b.addEventListener("click", () => {
+        const permissao = "Notification" in window ? Notification.permission : "unsupported";
+        const ativo = permissao === "granted" && Boolean(inscricaoAtual);
+        if (ativo) desativarNotificacoes(false);
+        else ativarNotificacoes();
+      });
+    });
+
+    botoesTestar().forEach((b) => {
+      b.addEventListener("click", () => comBotaoTravado(b, testarNotificacao));
+    });
+
+    if (botaoFecharBanner && bannerPush) {
+      botaoFecharBanner.addEventListener("click", () => {
+        bannerPush.hidden = true;
+        try { localStorage.setItem(CHAVE_BANNER_OCULTO, "1"); } catch (e) {}
+      });
+    }
+
+    // Ao fazer logout, desinscreve automaticamente o dispositivo para que um
+    // celular deslogado não continue recebendo alertas push de chamados.
+    document.querySelectorAll(".sidebar-sair-form").forEach((form) => {
+      form.addEventListener("submit", async (ev) => {
+        if (!inscricaoAtual || form.dataset.pushDesinscrito === "1") return;
+        ev.preventDefault();
+        form.dataset.pushDesinscrito = "1";
+        await desativarNotificacoes(true);
+        form.submit();
+      });
+    });
+
+    atualizarBotoesSom();
+    sincronizarInscricaoExistente();
+  }
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
       inicializarMenuUsuario();
@@ -425,6 +783,7 @@ window.HRG = (function () {
       inicializarSidebarDesktop();
       inicializarSaudacaoTurno();
       inicializarPWA();
+      inicializarNotificacoesAdmin();
     });
   } else {
     inicializarMenuUsuario();
@@ -432,6 +791,7 @@ window.HRG = (function () {
     inicializarSidebarDesktop();
     inicializarSaudacaoTurno();
     inicializarPWA();
+    inicializarNotificacoesAdmin();
   }
 
   // ------------------------------------------------------------------
@@ -673,6 +1033,9 @@ window.HRG = (function () {
     fecharComEsc,
     comBotaoTravado,
     tocarAlertaNovoChamado,
+    vibrarAlerta,
+    atualizarBadgeApp,
+    notificarNovoChamado,
     criarDetectorDeNovosChamados,
     cartaoProfissionalPacienteHtml,
     chipResponsavelHtml,

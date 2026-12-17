@@ -36,8 +36,10 @@
 
   const filtros = {};
   let chamadoAbertoId = null;
+  let chamadoPendenteAbrir = parseInt(new URLSearchParams(window.location.search).get("chamado") || "", 10) || null;
   let controladorPollingModal = null;
   let ultimoSnapshotModal = null;
+  const idsRecemChegados = new Set();
   const detectorLista = HRG.criarDetectorDeMudanca();
   // Detecta chegada de chamados novos (toca o alerta sonoro) — nunca de
   // novo para o mesmo chamado, mesmo que ele continue aparecendo em polls
@@ -54,6 +56,7 @@
       document.getElementById("statAtrasados").textContent = dados.acima_do_tempo;
       document.getElementById("statSetorTop").textContent = dados.setor_mais_requisitado_hoje || "—";
       document.getElementById("statFinalizadosHoje").textContent = dados.finalizados_hoje;
+      HRG.atualizarBadgeApp(dados.pendentes);
     } catch (e) {
       // Silencioso: o polling tenta de novo no próximo ciclo.
     }
@@ -76,7 +79,34 @@
     }
 
     const novos = detectorNovosChamados(chamados);
-    if (novos.length) HRG.tocarAlertaNovoChamado();
+    if (novos.length) {
+      const destaque = novos[0];
+      novos.forEach((n) => {
+        idsRecemChegados.add(n.id);
+        setTimeout(() => idsRecemChegados.delete(n.id), 6500);
+      });
+      const msg = novos.length === 1
+        ? `🛎️ Novo pedido · Leito ${destaque.leito} (${destaque.servico_nome})`
+        : `🛎️ ${novos.length} novos pedidos de Hotelaria recebidos`;
+      HRG.notificarNovoChamado({
+        prioridade: "media",
+        mensagem: msg,
+        aoClicar: () => abrirModal(destaque.id),
+      });
+    }
+
+    if (chamadoPendenteAbrir) {
+      const alvo = chamados.find((c) => c.id === chamadoPendenteAbrir);
+      if (alvo) {
+        chamadoPendenteAbrir = null;
+        if (detectorLista(chamados)) renderLista(chamados);
+        abrirModal(alvo.id);
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, "", window.location.pathname);
+        }
+        return;
+      }
+    }
 
     if (!detectorLista(chamados)) return;
     renderLista(chamados);
@@ -121,8 +151,9 @@
 
   function cartaoChamadoHtml(c) {
     const borda = c.status === "pendente" ? "borda-alta" : "borda-andamento";
+    const classeNovo = idsRecemChegados.has(c.id) ? " cartao-recem-chegado" : "";
     return `
-      <button type="button" class="cartao-chamado-admin ${borda} surgir" data-id="${c.id}">
+      <button type="button" class="cartao-chamado-admin ${borda}${classeNovo} surgir" data-id="${c.id}">
         <div class="linha-cartao-admin">
           <span class="leito-etiqueta-admin">Leito ${escapeHtml(c.leito)}${c.andar ? ` · ${escapeHtml(c.andar)}` : ""}</span>
           <span class="servico-etiqueta">${escapeHtml(c.servico_nome)}</span>
@@ -346,6 +377,15 @@
   });
   fundoModal.addEventListener("click", (e) => { if (e.target === fundoModal) fecharModal(); });
   HRG.fecharComEsc(() => fundoModal.classList.contains("aberto"), fecharModal);
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (ev) => {
+      const msg = ev.data;
+      if (msg && msg.tipo === "abrir_chamado" && msg.modulo === "hotelaria" && msg.chamado_id) {
+        abrirModal(parseInt(msg.chamado_id, 10));
+      }
+    });
+  }
 
   HRG.ouvirEventos("/hotelaria/api/eventos", carregarTudo, {
     eventos: ["hotelaria"],

@@ -6,7 +6,7 @@
 </script>
 {% endblock %}
 {% block conteudo %}
-<div class="app-admin">
+<div class="app-admin" data-push-modulo="hotelaria">
 {% set pagina_ativa = 'central' %}
 {% set titulo_header = 'Central de Hotelaria' %}
 {% include "hotelaria/_header_admin.html" %}
@@ -17,6 +17,17 @@
       <span class="saudacao-turno" data-saudacao-turno>Olá</span>
       <h2>Painel de Hotelaria{% if hotelaria_andares_restritos %} · {{ hotelaria_andares_restritos|join(', ') }}{% endif %}</h2>
       <p>Acompanhe e acolha as solicitações de apoio e conforto dos leitos em tempo real.</p>
+    </div>
+  </div>
+
+  <div class="banner-push" data-banner-push hidden>
+    <div class="banner-push-texto">
+      <strong>Receba alertas mesmo com a tela bloqueada</strong>
+      <span>Ative as notificações push (som, visual e vibração) para novos pedidos neste dispositivo.</span>
+    </div>
+    <div class="banner-push-acoes">
+      <button type="button" class="botao pequeno" data-alternar-push><span>Ativar notificações</span></button>
+      <button type="button" class="banner-push-fechar" data-fechar-banner-push aria-label="Dispensar aviso">✕</button>
     </div>
   </div>
   <div class="grade-stats-central" id="gradeStats">

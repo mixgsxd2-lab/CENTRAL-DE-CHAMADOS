@@ -186,6 +186,29 @@ CREATE TABLE IF NOT EXISTS hotelaria_avaliacoes (
 );
 
 -- ---------------------------------------------------------------------------
+-- Fase 4: inscrições de notificações Web Push (Enfermagem e Hotelaria).
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS push_inscricoes (
+    id SERIAL PRIMARY KEY,
+    modulo VARCHAR(32) NOT NULL,
+    usuario VARCHAR(255) NOT NULL,
+    andares_permitidos TEXT,
+    endpoint TEXT NOT NULL,
+    p256dh VARCHAR(255) NOT NULL,
+    auth VARCHAR(255) NOT NULL,
+    ativo BOOLEAN NOT NULL DEFAULT TRUE,
+    criado_em VARCHAR(50) NOT NULL,
+    atualizado_em VARCHAR(50) NOT NULL,
+    ultimo_uso_em VARCHAR(50),
+    falhas_consecutivas INT NOT NULL DEFAULT 0,
+    UNIQUE (modulo, endpoint)
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_modulo_ativo
+    ON push_inscricoes (modulo, ativo);
+
+-- ---------------------------------------------------------------------------
 -- Verificação final. A saída lista as tabelas do schema public.
 -- ---------------------------------------------------------------------------
 \dt public.*

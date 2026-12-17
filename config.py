@@ -66,6 +66,11 @@ class Config:
 
     DADOS_DEMO = _env_bool("DADOS_DEMO", False)
 
+    # Notificações Web Push (VAPID — RFC 8292). Gere as chaves com `python push_service.py`.
+    VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+    VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+    VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:ti@hospitalriogrande.com.br").strip()
+
     # Integração com a API Central de Serviços (POST {AUTH_API_URL}/api/auth/login).
     # Quando AUTH_API_URL estiver vazia, apenas as contas locais são utilizadas.
     AUTH_API_URL = os.environ.get("AUTH_API_URL", "").strip().rstrip("/")
