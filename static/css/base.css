@@ -3811,15 +3811,105 @@ svg {
 .filtros-relatorio b { color: var(--texto); }
 
 @media print {
-  @page { size: A4; margin: 12mm; }
+  @page { size: A4; margin: 10mm; }
   .pagina-relatorio { background: #fff; }
   .barra-relatorio { display: none; }
   .folha-relatorio { max-width: none; padding: 0; }
   .pagina-relatorio * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .pagina-relatorio .cartao-dash, .pagina-relatorio .painel-grafico { box-shadow: none; break-inside: avoid; }
-  .pagina-relatorio .grade-graficos { break-inside: avoid; }
+  .pagina-relatorio .cartao-dash,
+  .pagina-relatorio .painel-grafico,
+  .pagina-relatorio .dash-bento-card,
+  .pagina-relatorio .dash-hero-card,
+  .pagina-relatorio .rel-grid-2 {
+    box-shadow: none;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .pagina-relatorio .dash-lista-linha {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }
-/* Folha do relatório: mesma disposição em tela e no A4 (não empilha). */
+
+/* Relatório PDF no padrão Bento moderno (mantém disposição em 2 colunas no A4) */
+.rel-bento-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rel-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.rel-grid-2 > div,
+.rel-grid-2 > section {
+  display: flex;
+  min-width: 0;
+}
+
+.pagina-relatorio .dash-bento-card,
+.pagina-relatorio .dash-hero-card {
+  padding: 16px 18px;
+  border-radius: 18px;
+}
+
+.pagina-relatorio .dash-hero-valor {
+  font-size: 2.15rem;
+}
+
+.pagina-relatorio .dash-donut-headline {
+  font-size: 1.8rem;
+}
+
+.pagina-relatorio .dash-donut-wrap {
+  width: 112px;
+  height: 112px;
+}
+
+.pagina-relatorio .dash-kpi-card {
+  padding: 14px 16px;
+}
+
+.pagina-relatorio .dash-pill-grafico {
+  height: 132px;
+}
+
+.pagina-relatorio .dash-horas-grafico {
+  height: 110px;
+}
+
+.pagina-relatorio .dash-lista-linha {
+  padding: 9px 12px;
+  border-radius: 12px;
+}
+
+.pagina-relatorio .dash-lista-icone {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 1rem;
+}
+
+.rel-secao-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.rel-secao-cabecalho h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--texto);
+}
+
 .pagina-relatorio .grade-cartoes-dash { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .pagina-relatorio .grade-graficos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .pagina-relatorio .cartao-dash { padding: 14px 16px; }
@@ -4393,15 +4483,16 @@ svg {
 .dash-volume-icone svg {
   width: 18px;
   height: 18px;
+  display: block;
 }
 
-.dash-volume-rodape-esq strong {
+.dash-volume-rodape-esq > div > strong {
   display: block;
   font-size: 0.86rem;
   color: var(--texto);
 }
 
-.dash-volume-rodape-esq span {
+.dash-volume-rodape-esq > div > span {
   display: block;
   font-size: 0.74rem;
   color: var(--texto-suave);
