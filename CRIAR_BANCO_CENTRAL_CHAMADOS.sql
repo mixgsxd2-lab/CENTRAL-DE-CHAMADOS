@@ -87,12 +87,16 @@ CREATE TABLE IF NOT EXISTS enfermagem_chamados (
     gravidade_base INT NOT NULL DEFAULT 0,
     status VARCHAR(50) NOT NULL DEFAULT 'pendente',
     profissional_responsavel VARCHAR(255),
+    atribuido_por VARCHAR(255),
     criado_em VARCHAR(50) NOT NULL,
     inicio_atendimento VARCHAR(50),
     finalizado_em VARCHAR(50),
     avaliacao INT,
     comentario_avaliacao TEXT
 );
+
+ALTER TABLE enfermagem_chamados
+    ADD COLUMN IF NOT EXISTS atribuido_por VARCHAR(255);
 
 CREATE INDEX IF NOT EXISTS idx_enf_status
     ON enfermagem_chamados (status);

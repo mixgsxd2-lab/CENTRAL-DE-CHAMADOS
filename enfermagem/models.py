@@ -13,7 +13,7 @@ from timeutils import parse_dt, agora
 
 COLUNAS = (
     "id", "andar", "leito", "categoria", "subcategoria", "detalhe",
-    "gravidade_base", "status", "profissional_responsavel",
+    "gravidade_base", "status", "profissional_responsavel", "atribuido_por",
     "criado_em", "inicio_atendimento", "finalizado_em",
     "avaliacao", "comentario_avaliacao",
 )
@@ -32,6 +32,7 @@ class ChamadoEnfermagem:
         self.gravidade_base = row["gravidade_base"]
         self.status = row["status"]
         self.profissional_responsavel = row["profissional_responsavel"]
+        self.atribuido_por = row["atribuido_por"] if "atribuido_por" in row.keys() else None
         self.criado_em = parse_dt(row["criado_em"])
         self.inicio_atendimento = parse_dt(row["inicio_atendimento"])
         self.finalizado_em = parse_dt(row["finalizado_em"])

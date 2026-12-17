@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 from datetime import datetime
+import unicodedata
 
-from flask import Blueprint, abort, g, jsonify, request, session, url_for
+from flask import Blueprint, abort, current_app, g, jsonify, request, session, url_for
 
 from db import get_db
 from realtime import notificar_acesso, notificar_enfermagem, stream_sse
@@ -41,6 +42,56 @@ MAX_COMENTARIO = 300
 MAX_PROFISSIONAL = 120
 LIMITE_SEGURANCA_LISTAGEM = 500
 ORDEM_FAIXA = {"critica": 0, "media": 1, "baixa": 2}
+_PONTUACAO_NOME_PERMITIDA = frozenset({"'", "’", "-", "."})
+_CATEGORIAS_UNICODE_BLOQUEADAS = frozenset({"Cc", "Cf", "Cs", "Co", "Cn"})
+_COLUNAS_TRANSICAO_PERMITIDAS = frozenset({
+    "profissional_responsavel", "atribuido_por", "inicio_atendimento", "finalizado_em",
+})
+
+
+def validar_nome_profissional(valor_bruto):
+    """Valida e normaliza o nome do profissional informado manualmente.
+
+    Bloqueia caracteres de controle/invisíveis/BiDi (spoofing), URLs, HTML e
+    dígitos (previne exposição acidental de CPF/telefone ao paciente — LGPD).
+    """
+    if not isinstance(valor_bruto, str):
+        return None, "Informe o nome do profissional que irá atender o chamado."
+
+    for ch in valor_bruto:
+        if unicodedata.category(ch) in _CATEGORIAS_UNICODE_BLOQUEADAS:
+            return None, "Nome do profissional contém caracteres inválidos."
+
+    normalizado = " ".join(unicodedata.normalize("NFC", valor_bruto).split())
+    if not normalizado:
+        return None, "Informe o nome do profissional que irá atender o chamado."
+    if len(normalizado) < 2:
+        return None, "Informe um nome válido (mínimo de 2 caracteres)."
+    if len(normalizado) > MAX_PROFISSIONAL:
+        return None, f"Nome do profissional muito longo (máx. {MAX_PROFISSIONAL} caracteres)."
+
+    letras = 0
+    anterior_pontuacao = False
+    for idx, ch in enumerate(normalizado):
+        eh_letra = unicodedata.category(ch).startswith("L")
+        if idx == 0 and not eh_letra:
+            return None, "O nome do profissional deve começar com uma letra."
+        if eh_letra:
+            letras += 1
+            anterior_pontuacao = False
+        elif ch == " ":
+            anterior_pontuacao = False
+        elif ch in _PONTUACAO_NOME_PERMITIDA:
+            if anterior_pontuacao:
+                return None, "Use apenas letras e espaços no nome do profissional."
+            anterior_pontuacao = True
+        else:
+            return None, "Use apenas letras e espaços no nome do profissional (sem números ou símbolos)."
+
+    if letras < 2:
+        return None, "Informe um nome válido (mínimo de 2 letras)."
+
+    return normalizado, None
 
 
 def _row_para_chamado(row):
@@ -297,7 +348,7 @@ def criar_chamado():
 
     chamado_ativo = _chamado_ativo_no_leito(andar, leito)
     if chamado_ativo is not None:
-        payload = chamado_to_dict(chamado_ativo)
+        payload = _payload_para_paciente(chamado_to_dict(chamado_ativo))
         payload["encaminhado_hotelaria"] = False
         payload["duplicado"] = True
         return jsonify(payload), 200
@@ -324,7 +375,7 @@ def criar_chamado():
 
     chamado = _buscar_ou_404(chamado_id)
     notificar_enfermagem("criado", chamado_id=chamado_id, andar=chamado.andar)
-    payload = chamado_to_dict(chamado)
+    payload = _payload_para_paciente(chamado_to_dict(chamado))
     payload["encaminhado_hotelaria"] = False
     return jsonify(payload), 201
 
@@ -369,10 +420,12 @@ def listar_chamados():
 
 
 def _payload_para_paciente(payload):
-    """Remove o nome completo do profissional em respostas voltadas ao paciente,
-    mantendo apenas Primeiro nome + inicial (`profissional_paciente`)."""
+    """Remove o nome completo do profissional e dados internos de auditoria em
+    respostas voltadas ao paciente, mantendo apenas Primeiro nome + inicial
+    (`profissional_paciente`)."""
     copia = dict(payload)
     copia.pop("profissional_responsavel", None)
+    copia.pop("atribuido_por", None)
     return copia
 
 
@@ -406,6 +459,8 @@ def _transicao_atomica(chamado_id, status_esperado, novo_status, campos_extra):
     colunas = ["status = %s"]
     valores = [novo_status]
     for coluna, valor in campos_extra.items():
+        if coluna not in _COLUNAS_TRANSICAO_PERMITIDAS:
+            raise ValueError(f"Coluna não permitida em transição: {coluna!r}")
         colunas.append(f"{coluna} = %s")
         valores.append(valor)
     valores.extend([chamado_id, status_esperado])
@@ -427,26 +482,37 @@ def assumir_chamado(chamado_id):
     if chamado.status != STATUS_PENDENTE:
         return jsonify({"erro": "Este chamado já foi assumido por outro profissional ou não está mais pendente."}), 409
 
-    dados = request.get_json(silent=True) or {}
-    profissional_bruto = dados.get("profissional_responsavel")
-    if not isinstance(profissional_bruto, str):
-        profissional_bruto = ""
-    if any(ord(ch) < 32 for ch in profissional_bruto):
-        return jsonify({"erro": "Nome do profissional inválido."}), 400
-    profissional = " ".join(profissional_bruto.split())
-    if not profissional:
-        return jsonify({"erro": "Informe o nome do profissional que irá atender o chamado."}), 400
-    if len(profissional) < 2:
-        return jsonify({"erro": "Informe um nome válido (mínimo de 2 caracteres)."}), 400
-    if len(profissional) > MAX_PROFISSIONAL:
-        return jsonify({"erro": f"Nome do profissional muito longo (máx. {MAX_PROFISSIONAL} caracteres)."}), 400
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        dados = {}
+
+    profissional, erro_nome = validar_nome_profissional(dados.get("profissional_responsavel"))
+    if erro_nome:
+        return jsonify({"erro": erro_nome}), 400
+
+    operador = (session.get("enfermagem_usuario") or "Equipe de Enfermagem").strip() or "Equipe de Enfermagem"
 
     ok = _transicao_atomica(
         chamado_id, STATUS_PENDENTE, STATUS_EM_ATENDIMENTO,
-        {"profissional_responsavel": profissional, "inicio_atendimento": para_texto(agora())},
+        {
+            "profissional_responsavel": profissional,
+            "atribuido_por": operador,
+            "inicio_atendimento": para_texto(agora()),
+        },
     )
     if not ok:
         return jsonify({"erro": "Este chamado já foi assumido por outro profissional."}), 409
+
+    current_app.logger.info(
+        "AUDITORIA enfermagem_assumir chamado_id=%s andar=%r leito=%r profissional=%r atribuido_por=%r origem=%r ip=%s",
+        chamado_id,
+        chamado.andar,
+        chamado.leito,
+        profissional,
+        operador,
+        session.get("enfermagem_auth_origem", "local"),
+        request.remote_addr or "",
+    )
 
     chamado = _buscar_ou_404(chamado_id)
     notificar_enfermagem("assumido", chamado_id=chamado_id, andar=chamado.andar)
@@ -475,6 +541,16 @@ def finalizar_chamado(chamado_id):
     )
     if not ok:
         return jsonify({"erro": "Não foi possível finalizar o atendimento agora."}), 409
+
+    current_app.logger.info(
+        "AUDITORIA enfermagem_finalizar chamado_id=%s andar=%r leito=%r profissional=%r finalizado_por=%r ip=%s",
+        chamado_id,
+        chamado.andar,
+        chamado.leito,
+        chamado.profissional_responsavel,
+        session.get("enfermagem_usuario") or "Equipe de Enfermagem",
+        request.remote_addr or "",
+    )
 
     chamado = _buscar_ou_404(chamado_id)
     notificar_enfermagem("finalizado", chamado_id=chamado_id, andar=chamado.andar)

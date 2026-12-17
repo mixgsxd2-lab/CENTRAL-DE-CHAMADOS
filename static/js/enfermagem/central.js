@@ -47,10 +47,14 @@
   let atribuicaoAberta = false;
   let rascunhoProfissional = "";
   let ultimaListaConhecida = [];
-  const usuarioLogadoNome = (modalChamado && modalChamado.dataset.usuarioNome || "").trim();
+  const usuarioLogadoNome = (modalChamado && modalChamado.dataset.usuarioNome || "").replace(/\s+/g, " ").trim();
   const usuarioLogadoOrigem = (modalChamado && modalChamado.dataset.usuarioOrigem || "").trim();
+  const RE_NOME_PROFISSIONAL = /^\p{L}[\p{L}\s'’.-]{1,119}$/u;
   const podeSugerirProprioNome = Boolean(
-    usuarioLogadoOrigem === "api_central" && usuarioLogadoNome && !usuarioLogadoNome.includes("@")
+    usuarioLogadoOrigem === "api_central" &&
+    usuarioLogadoNome.length >= 2 &&
+    usuarioLogadoNome.length <= 120 &&
+    RE_NOME_PROFISSIONAL.test(usuarioLogadoNome)
   );
   const detectorLista = HRG.criarDetectorDeMudanca();
   // Detecta chegada de chamados novos a partir da fila completa (sem
@@ -257,6 +261,7 @@
         <div><b>Solicitação:</b> ${escapeHtml(c.categoria)} — ${escapeHtml(c.subcategoria)}</div>
         ${c.detalhe ? `<div><b>Detalhe:</b> ${escapeHtml(c.detalhe)}</div>` : ""}
         <div><b>Status:</b> ${escapeHtml(c.status_label)}</div>
+        ${c.atribuido_por && c.atribuido_por !== c.profissional_responsavel ? `<div><b>Registrado por:</b> ${escapeHtml(c.atribuido_por)}</div>` : ""}
         <div><b>Tempo de espera:</b> <span id="modalTempoEsperaValor">${seloTempoEspera(c)}</span></div>
         ${c.tempo_atendimento_min != null ? `<div><b>Tempo de atendimento:</b> ${formatarMinutos(c.tempo_atendimento_min)}</div>` : ""}
         ${c.avaliacao != null ? `<div><b>Avaliação do paciente:</b> ${"★".repeat(c.avaliacao)}${"☆".repeat(5 - c.avaliacao)}</div>` : ""}
@@ -269,7 +274,8 @@
     if (btnAssumir) {
       btnAssumir.addEventListener("click", () => {
         atribuicaoAberta = true;
-        renderModal(c);
+        const atual = ultimaListaConhecida.find((x) => x.id === c.id) || c;
+        renderModal(atual);
         const input = document.getElementById("inputProfissionalAtendimento");
         if (input) input.focus();
       });
@@ -285,7 +291,8 @@
       btnCancelar.addEventListener("click", () => {
         atribuicaoAberta = false;
         rascunhoProfissional = "";
-        renderModal(c);
+        const atual = ultimaListaConhecida.find((x) => x.id === c.id) || c;
+        renderModal(atual);
       });
       if (btnUsarMeuNome) {
         btnUsarMeuNome.addEventListener("click", () => {
@@ -302,7 +309,23 @@
           input.focus();
           return;
         }
-        HRG.comBotaoTravado(btnConfirmar, () => assumir(c.id, nome));
+        if (!RE_NOME_PROFISSIONAL.test(nome) || /['’.-]{2}/.test(nome) || (nome.match(/\p{L}/gu) || []).length < 2) {
+          HRG.toast("Use apenas letras e espaços no nome do profissional (sem números ou símbolos).", "info");
+          input.focus();
+          return;
+        }
+        HRG.comBotaoTravado(btnConfirmar, async () => {
+          input.disabled = true;
+          btnCancelar.disabled = true;
+          if (btnUsarMeuNome) btnUsarMeuNome.disabled = true;
+          try {
+            await assumir(c.id, nome);
+          } finally {
+            if (document.body.contains(input)) input.disabled = false;
+            if (document.body.contains(btnCancelar)) btnCancelar.disabled = false;
+            if (btnUsarMeuNome && document.body.contains(btnUsarMeuNome)) btnUsarMeuNome.disabled = false;
+          }
+        });
       });
     }
     const btnFinalizar = document.getElementById("botaoFinalizar");
@@ -351,6 +374,11 @@
       await carregarTudo();
     } catch (err) {
       HRG.toast(err.message, "erro");
+      if (err.status === 409) {
+        atribuicaoAberta = false;
+        rascunhoProfissional = "";
+        await carregarTudo();
+      }
     }
   }
 
@@ -364,6 +392,11 @@
       await carregarTudo();
     } catch (err) {
       HRG.toast(err.message, "erro");
+      if (err.status === 409) {
+        atribuicaoAberta = false;
+        rascunhoProfissional = "";
+        await carregarTudo();
+      }
     }
   }
 
