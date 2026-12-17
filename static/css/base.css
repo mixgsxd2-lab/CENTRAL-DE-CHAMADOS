@@ -3811,16 +3811,1001 @@ svg {
 .filtros-relatorio b { color: var(--texto); }
 
 @media print {
-  @page { size: A4; margin: 12mm; }
+  @page { size: A4; margin: 10mm; }
   .pagina-relatorio { background: #fff; }
   .barra-relatorio { display: none; }
   .folha-relatorio { max-width: none; padding: 0; }
   .pagina-relatorio * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .pagina-relatorio .cartao-dash, .pagina-relatorio .painel-grafico { box-shadow: none; break-inside: avoid; }
-  .pagina-relatorio .grade-graficos { break-inside: avoid; }
+  .pagina-relatorio .cartao-dash,
+  .pagina-relatorio .painel-grafico,
+  .pagina-relatorio .dash-bento-card,
+  .pagina-relatorio .dash-hero-card,
+  .pagina-relatorio .rel-grid-2 {
+    box-shadow: none;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .pagina-relatorio .dash-lista-linha {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }
-/* Folha do relatório: mesma disposição em tela e no A4 (não empilha). */
+
+/* Relatório PDF no padrão Bento moderno (mantém disposição em 2 colunas no A4) */
+.rel-bento-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rel-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.rel-grid-2 > div,
+.rel-grid-2 > section {
+  display: flex;
+  min-width: 0;
+}
+
+.pagina-relatorio .dash-bento-card,
+.pagina-relatorio .dash-hero-card {
+  padding: 16px 18px;
+  border-radius: 18px;
+}
+
+.pagina-relatorio .dash-hero-valor {
+  font-size: 2.15rem;
+}
+
+.pagina-relatorio .dash-donut-headline {
+  font-size: 1.8rem;
+}
+
+.pagina-relatorio .dash-donut-wrap {
+  width: 112px;
+  height: 112px;
+}
+
+.pagina-relatorio .dash-kpi-card {
+  padding: 14px 16px;
+}
+
+.pagina-relatorio .dash-pill-grafico {
+  height: 132px;
+}
+
+.pagina-relatorio .dash-horas-grafico {
+  height: 110px;
+}
+
+.pagina-relatorio .dash-lista-linha {
+  padding: 9px 12px;
+  border-radius: 12px;
+}
+
+.pagina-relatorio .dash-lista-icone {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 1rem;
+}
+
+.rel-secao-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.rel-secao-cabecalho h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--texto);
+}
+
 .pagina-relatorio .grade-cartoes-dash { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .pagina-relatorio .grade-graficos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .pagina-relatorio .cartao-dash { padding: 14px 16px; }
 .pagina-relatorio .valor-dash { font-size: 1.5rem; }
+
+/* ==========================================================================
+   Dashboard Bento Moderno (Enfermagem e Hotelaria)
+   ========================================================================== */
+.faixa-dashboard-topo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.dash-pulso-operacional {
+  display: flex;
+  align-items: center;
+}
+
+.dash-pulso-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.dash-pulso-chip.ok {
+  background: var(--baixa-fundo);
+  color: var(--baixa);
+  border-color: #c2ebd7;
+}
+
+.dash-pulso-chip.atencao {
+  background: var(--alta-fundo);
+  color: var(--alta);
+  border-color: #f3dca8;
+}
+
+.dash-pulso-chip.critico {
+  background: var(--critica-fundo);
+  color: var(--critica);
+  border-color: #f5c2be;
+}
+
+.dash-pulso-ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.dash-bento-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.68fr) minmax(310px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.dash-bento-principal,
+.dash-bento-lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.dash-bento-topo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.dash-bento-topo > div {
+  display: flex;
+  min-width: 0;
+}
+
+.dash-bento-card {
+  width: 100%;
+  background: var(--branco);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 22px;
+  padding: 22px 24px;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.045);
+}
+
+.dash-card-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash-card-rotulo {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.dash-card-sub {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--texto-suave);
+  margin-top: 2px;
+}
+
+/* ---- Card Hero (gradiente + curva SVG + 3 colunas) ---- */
+.dash-hero-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 24px;
+  padding: 24px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #1b3a5c 0%, #34669c 55%, #5c8fc4 100%);
+  box-shadow: 0 14px 32px rgba(27, 58, 92, 0.22);
+  position: relative;
+  overflow: hidden;
+}
+
+.dash-hero-card.tema-hotelaria {
+  background: linear-gradient(135deg, #2e2a72 0%, #5548a8 55%, #7c67d6 100%);
+  box-shadow: 0 14px 32px rgba(46, 42, 114, 0.22);
+}
+
+.dash-hero-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dash-hero-titulo {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.dash-hero-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  backdrop-filter: blur(4px);
+}
+
+.dash-hero-valor {
+  font-size: clamp(2.1rem, 3.2vw, 2.8rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-hero-sub {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.76);
+  margin-top: 2px;
+}
+
+.dash-hero-wave {
+  width: 100%;
+  height: 58px;
+  margin: 14px 0 16px;
+  display: block;
+}
+
+.dash-hero-rodape {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.dash-hero-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.dash-hero-col:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.dash-hero-col-rotulo {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-hero-col-pct {
+  font-size: 1.08rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-hero-col-qtd {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Card Donut Segmentado ---- */
+.dash-donut-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.dash-donut-headline {
+  font-size: clamp(1.85rem, 2.6vw, 2.3rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--texto);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-donut-corpo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: auto;
+}
+
+.dash-donut-legenda {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-donut-leg-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dash-donut-leg-topo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dash-donut-ponto {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dash-donut-leg-rotulo {
+  font-size: 0.78rem;
+  color: var(--texto-suave);
+  font-weight: 600;
+}
+
+.dash-donut-leg-vals {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-left: 16px;
+}
+
+.dash-donut-leg-vals strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-donut-leg-vals span {
+  font-size: 0.74rem;
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-donut-wrap {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  flex-shrink: 0;
+}
+
+.dash-donut-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.dash-donut-centro {
+  position: absolute;
+  inset: 24px;
+  border-radius: 50%;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.dash-donut-centro strong {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-donut-centro span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+  text-transform: lowercase;
+}
+
+/* ---- Cards Puros de KPI (Coluna Direita) ---- */
+.dash-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.dash-kpi-badge {
+  width: 78px;
+  min-height: 68px;
+  padding: 10px 8px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.dash-kpi-badge strong {
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-kpi-icone {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  opacity: 0.85;
+}
+
+.dash-kpi-icone svg {
+  width: 100%;
+  height: 100%;
+}
+
+.dash-kpi-badge.tom-azul { background: var(--primaria-clara); color: var(--primaria-escura); }
+.dash-kpi-badge.tom-sucesso { background: var(--baixa-fundo); color: var(--baixa); }
+.dash-kpi-badge.tom-alerta { background: var(--alta-fundo); color: var(--alta); }
+.dash-kpi-badge.tom-critica { background: var(--critica-fundo); color: var(--critica); }
+.dash-kpi-badge.tom-roxo { background: var(--hotelaria-fundo); color: var(--hotelaria); }
+
+.dash-kpi-conteudo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dash-kpi-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dash-kpi-titulo {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--texto);
+}
+
+.dash-kpi-selo {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.dash-kpi-selo.tom-azul { background: var(--primaria-clara); color: var(--primaria-escura); }
+.dash-kpi-selo.tom-sucesso { background: var(--baixa-fundo); color: var(--baixa); }
+.dash-kpi-selo.tom-alerta { background: var(--alta-fundo); color: var(--alta); }
+.dash-kpi-selo.tom-critica { background: var(--critica-fundo); color: var(--critica); }
+.dash-kpi-selo.tom-roxo { background: var(--hotelaria-fundo); color: var(--hotelaria); }
+
+.dash-kpi-sub {
+  font-size: 0.76rem;
+  color: var(--texto-suave);
+  font-weight: 600;
+}
+
+.dash-kpi-barra-trilha {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #edf1f7;
+  overflow: hidden;
+}
+
+.dash-kpi-barra-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.dash-kpi-barra-fill.tom-azul { background: linear-gradient(90deg, #5c8fc4, #1b3a5c); }
+.dash-kpi-barra-fill.tom-sucesso { background: linear-gradient(90deg, #34d399, #1f7a53); }
+.dash-kpi-barra-fill.tom-alerta { background: linear-gradient(90deg, #f59e0b, #b45309); }
+.dash-kpi-barra-fill.tom-critica { background: linear-gradient(90deg, #f87171, #b3261e); }
+.dash-kpi-barra-fill.tom-roxo { background: linear-gradient(90deg, #a78bfa, #6d28d9); }
+
+.dash-kpi-rodape {
+  font-size: 0.72rem;
+  color: var(--texto-suave);
+}
+
+/* ---- Card de Volume em Pílula Vertical (Post Stats) ---- */
+.dash-volume-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dash-pico-chip {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--primaria-escura);
+  background: var(--primaria-clara);
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.dash-pill-grafico {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  height: 156px;
+  padding-top: 8px;
+}
+
+.dash-pill-grafico.compacto {
+  gap: 12px;
+}
+
+.dash-pill-col {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.dash-pill-trilha {
+  flex: 1;
+  width: 100%;
+  max-width: 18px;
+  border-radius: 999px;
+  background: #edf1f7;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.dash-pill-fill {
+  width: 100%;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: height 0.35s ease, background 0.2s ease;
+  display: flex;
+  justify-content: center;
+  padding-top: 3px;
+}
+
+.dash-pill-col:hover .dash-pill-fill {
+  background: #8db5de;
+}
+
+.dash-pill-col.pico .dash-pill-fill {
+  background: linear-gradient(180deg, #5c8fc4 0%, #1b3a5c 100%);
+  box-shadow: 0 4px 12px rgba(27, 58, 92, 0.28);
+}
+
+.dash-pill-estrela {
+  font-size: 0.62rem;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.dash-pill-leg {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+
+.dash-pill-col.pico .dash-pill-leg {
+  color: var(--texto);
+}
+
+.dash-volume-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--borda);
+}
+
+.dash-volume-rodape-esq {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dash-volume-icone {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--baixa-fundo);
+  color: var(--baixa);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dash-volume-icone svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.dash-volume-rodape-esq > div > strong {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--texto);
+}
+
+.dash-volume-rodape-esq > div > span {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--texto-suave);
+}
+
+.dash-volume-numero {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Painel de Insights com Abas (Post Activity) ---- */
+.dash-painel-insights {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dash-insights-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--borda);
+  padding-bottom: 10px;
+}
+
+.dash-abas {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.dash-aba {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 4px 2px 10px;
+  margin-bottom: -11px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.dash-aba:hover {
+  color: var(--texto);
+}
+
+.dash-aba.ativa {
+  color: var(--texto);
+}
+
+.dash-aba.ativa::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--texto);
+}
+
+.dash-lista-atividade {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dash-lista-linha {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #f9fbfd;
+  border: 1px solid rgba(226, 232, 240, 0.7);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dash-lista-linha:hover {
+  background: #f3f7fc;
+  border-color: var(--primaria-suave);
+}
+
+.dash-lista-icone {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.dash-lista-icone.tom-azul { background: var(--primaria-clara); }
+.dash-lista-icone.tom-sucesso { background: var(--baixa-fundo); }
+.dash-lista-icone.tom-alerta { background: var(--alta-fundo); }
+.dash-lista-icone.tom-critica { background: var(--critica-fundo); }
+.dash-lista-icone.tom-roxo { background: var(--hotelaria-fundo); }
+
+.dash-lista-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dash-lista-titulo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dash-lista-titulo-row strong {
+  font-size: 0.9rem;
+  color: var(--texto);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-lista-sub {
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+}
+
+.dash-lista-barra-empilhada,
+.dash-lista-barra-simples {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #e6ecf4;
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.dash-lista-barra-empilhada i,
+.dash-lista-barra-simples i {
+  display: block;
+  height: 100%;
+}
+
+.dash-lista-metricas {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dash-lista-total {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--texto);
+  min-width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-lista-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.dash-lista-badge.tom-azul { background: var(--primaria-clara); color: var(--primaria-escura); }
+.dash-lista-badge.tom-sucesso { background: var(--baixa-fundo); color: var(--baixa); }
+.dash-lista-badge.tom-alerta { background: var(--alta-fundo); color: var(--alta); }
+.dash-lista-badge.tom-critica { background: var(--critica-fundo); color: var(--critica); }
+.dash-lista-badge.tom-neutro { background: var(--media-fundo); color: var(--media); }
+
+.dash-lista-nota {
+  margin: 10px 0 0;
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+}
+
+/* ---- Aba Horários de Pico (24h) ---- */
+.dash-pico-insight {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: var(--primaria-clara);
+  color: var(--primaria-escura);
+  font-size: 0.8rem;
+  margin-bottom: 16px;
+}
+
+.dash-horas-grafico {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 5px;
+  height: 132px;
+  align-items: end;
+}
+
+.dash-hora-col {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.dash-hora-trilha {
+  flex: 1;
+  width: 100%;
+  max-width: 12px;
+  border-radius: 999px;
+  background: #edf1f7;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.dash-hora-fill {
+  width: 100%;
+  border-radius: 999px;
+  background: #9ec0e3;
+  transition: height 0.3s ease;
+}
+
+.dash-hora-col.pico .dash-hora-fill {
+  background: linear-gradient(180deg, #d9483b 0%, #b3261e 100%);
+}
+
+.dash-hora-leg {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--texto-suave);
+  height: 12px;
+}
+
+.dash-turnos-resumo {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--borda);
+}
+
+.dash-turno-item {
+  background: #f9fbfd;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 13px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dash-turno-item span {
+  font-size: 0.72rem;
+  color: var(--texto-suave);
+  font-weight: 600;
+}
+
+.dash-turno-item strong {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-turno-item small {
+  font-size: 0.7rem;
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1120px) {
+  .dash-bento-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .dash-bento-topo {
+    grid-template-columns: 1fr;
+  }
+
+  .dash-bento-card,
+  .dash-hero-card {
+    padding: 18px;
+    border-radius: 18px;
+  }
+
+  .dash-donut-wrap {
+    width: 112px;
+    height: 112px;
+  }
+
+  .dash-lista-linha {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .dash-turnos-resumo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

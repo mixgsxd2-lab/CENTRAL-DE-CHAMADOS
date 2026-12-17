@@ -11,13 +11,15 @@
 {% set titulo_header = 'Central de Hotelaria' %}
 {% include "hotelaria/_header_admin.html" %}
 
-<div class="pagina">
-  <div class="faixa-boas-vindas">
+<div class="pagina pagina-dashboard">
+  <div class="faixa-boas-vindas faixa-dashboard-topo">
     <div>
       <h2>Dashboard de Hotelaria{% if hotelaria_andares_restritos %} · {{ hotelaria_andares_restritos|join(', ') }}{% endif %}</h2>
-      <p>Indicadores de atendimento, serviços mais solicitados e tempos de resposta.</p>
+      <p>Visão gerencial de serviços, tempos de resposta, setores e satisfação.</p>
     </div>
+    <div class="dash-pulso-operacional" id="pulsoOperacional" aria-live="polite"></div>
   </div>
+
   <div class="barra-filtros barra-filtros-central barra-filtros-dashboard">
     <div class="grupo-pdf"><button class="botao-pdf" id="botaoPdf" type="button" title="Gerar relatório em PDF" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v6"/><path d="m9 15 3 3 3-3"/></svg>
@@ -62,7 +64,7 @@
         <label for="filtroAndar">Andar</label>
         <select id="filtroAndar">
           <option value="">Todos</option>
-          {% for andar in andares %}<option value="{{ andar }}">{{ andar }}</option>{% endfor %}
+          {% for andar in andares %}<option value="{{ andar }}">{{ andar|replace(' — LEITOS', '') }}</option>{% endfor %}
         </select>
       </div>
       <div class="campo-filtro">
@@ -79,34 +81,33 @@
 
   <div class="filtros-ativos" id="filtrosAtivos"></div>
 
-  <div class="grade-cartoes-dash" id="cartoesResumo"></div>
-
-  <div class="grade-graficos">
-    <div class="painel-grafico">
-      <h3>Chamados por serviço</h3>
-      <div id="graficoServico"></div>
-    </div>
-    <div class="painel-grafico">
-      <h3>Chamados por status</h3>
-      <div id="graficoStatus"></div>
-    </div>
-  </div>
-
-  <div class="grade-graficos" style="margin-top:16px;">
-    <div class="painel-grafico">
-      <div class="topo-painel-grafico">
-        <h3>Chamados por período</h3>
-        <span class="subtitulo-grafico" id="subtituloPeriodo"></span>
+  <div class="dash-bento-grid">
+    <div class="dash-bento-principal">
+      <div class="dash-bento-topo">
+        <div id="cardHero"></div>
+        <div id="cardDonut"></div>
       </div>
-      <div id="graficoPeriodo"></div>
+
+      <section class="dash-bento-card dash-painel-insights" aria-label="Detalhamento de insights">
+        <div class="dash-insights-topo">
+          <div class="dash-abas" id="abasInsights" role="tablist" aria-label="Visões analíticas">
+            <button type="button" class="dash-aba ativa" data-aba="setores" role="tab" aria-selected="true">Por setor</button>
+            <button type="button" class="dash-aba" data-aba="servicos" role="tab" aria-selected="false">Por serviço</button>
+            <button type="button" class="dash-aba" data-aba="horarios" role="tab" aria-selected="false">Horários de pico</button>
+          </div>
+          <span class="legenda-mini" id="legendaInsights"></span>
+        </div>
+        <div id="conteudoInsights" class="dash-insights-corpo">
+          <div class="vazio-dash">Carregando indicadores...</div>
+        </div>
+      </section>
     </div>
-    <div class="painel-grafico">
-      <div class="topo-painel-grafico">
-        <h3>Chamados por andar</h3>
-        <span class="legenda-mini" id="legendaAndar"></span>
-      </div>
-      <div id="graficoAndar"></div>
-    </div>
+
+    <aside class="dash-bento-lateral" aria-label="Indicadores de desempenho">
+      <div id="cardKpiSla"></div>
+      <div id="cardVolume"></div>
+      <div id="cardKpiAvaliacao"></div>
+    </aside>
   </div>
 </div>
 </div>

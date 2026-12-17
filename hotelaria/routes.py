@@ -641,6 +641,9 @@ def api_dashboard_resumo():
     finalizados = sum(1 for c in linhas if c["status"] == STATUS_FINALIZADO)
 
     tempos_totais, tempos_espera, tempos_atendimento = [], [], []
+    acima_do_tempo = 0
+    agora_dt = agora()
+    pendente_mais_antigo = None
     for c in linhas:
         criado = parse_dt(c["criado_em"])
         iniciado = parse_dt(c["iniciado_em"])
@@ -651,6 +654,24 @@ def api_dashboard_resumo():
             tempos_espera.append((iniciado - criado).total_seconds() / 60)
         if iniciado and finalizado:
             tempos_atendimento.append((finalizado - iniciado).total_seconds() / 60)
+        if criado:
+            fim_espera = iniciado or finalizado or agora_dt
+            espera_min = (fim_espera - criado).total_seconds() / 60
+            if espera_min > META_ESPERA_MIN:
+                acima_do_tempo += 1
+            if c["status"] == STATUS_PENDENTE:
+                if pendente_mais_antigo is None or criado < pendente_mais_antigo[0]:
+                    pendente_mais_antigo = (criado, c, round(max(0.0, (agora_dt - criado).total_seconds() / 60), 1))
+
+    mais_antigo_pendente = None
+    if pendente_mais_antigo is not None:
+        _, row_antigo, min_antigo = pendente_mais_antigo
+        mais_antigo_pendente = {
+            "id": row_antigo["id"],
+            "leito": row_antigo["leito"],
+            "andar": row_antigo.get("andar"),
+            "tempo_espera_min": min_antigo,
+        }
 
     def media(lista, casas=1):
         return round(sum(lista) / len(lista), casas) if lista else None
@@ -731,6 +752,9 @@ def api_dashboard_resumo():
         "andamento": andamento,
         "finalizados": finalizados,
         "taxa_finalizacao": round((finalizados / total) * 100, 1) if total else None,
+        "acima_do_tempo_esperado": acima_do_tempo,
+        "meta_espera_min": META_ESPERA_MIN,
+        "mais_antigo_pendente": mais_antigo_pendente,
         "tempo_medio_min": tempo_medio_min,
         "tempo_medio_espera_min": media(tempos_espera),
         "tempo_medio_atendimento_min": media(tempos_atendimento),
