@@ -1,9 +1,6 @@
 /* ==========================================================================
-   HRGDashboard — sistema visual compartilhado pelos Dashboards e Relatórios
-   PDF de Enfermagem e Hotelaria.
-
-   Mantém os renderizadores clássicos (usados por templates/relatorio_pdf.html)
-   e fornece os componentes Bento modernos dos dashboards interativos:
+   HRGDashboard — sistema visual Bento compartilhado pelos Dashboards e
+   Relatórios PDF de Enfermagem e Hotelaria:
      - renderHeroCard (card em gradiente com sparkline SVG e quebra 3 colunas)
      - renderDonutCard (card branco com gráfico donut SVG segmentado + legenda)
      - renderKpiCard (card puro com selo numérico, ícone e barra de progresso)
@@ -30,8 +27,6 @@ window.HRGDashboard = (function () {
     token("--grafico-5", "#c2d8ee"),
   ];
 
-  const vazioHtml = `<div class="vazio-dash">Sem dados neste período</div>`;
-
   function plural(n, singular, pluralTexto) {
     return `${n} ${n === 1 ? singular : pluralTexto}`;
   }
@@ -43,84 +38,6 @@ window.HRGDashboard = (function () {
   function percentualInt(parte, total) {
     if (!total) return 0;
     return Math.round((parte / total) * 100);
-  }
-
-  function tendenciaHtml(comparativo) {
-    if (!comparativo) return "";
-    const delta = comparativo.delta_percentual;
-    let classe = "tendencia-neutra", seta = "→";
-    if (delta > 0) { classe = "tendencia-alta"; seta = "▲"; }
-    else if (delta < 0) { classe = "tendencia-baixa"; seta = "▼"; }
-    return `<span class="tendencia ${classe}" title="Comparado ao período anterior equivalente (${comparativo.total_anterior})">${seta} ${HRG.formatarPercentual(delta)}</span>`;
-  }
-
-  // -------------------------------------------------------------------------
-  // Renderizadores clássicos (preservados para templates/relatorio_pdf.html)
-  // -------------------------------------------------------------------------
-  function renderCartoes(container, cartoes) {
-    container.innerHTML = cartoes.map((c) => `
-      <div class="cartao-dash ${c.destaque ? "destaque" : ""}">
-        <div class="rotulo-dash">${c.rotulo}</div>
-        <div class="valor-dash">${c.valor}${c.extra || ""}</div>
-      </div>
-    `).join("");
-  }
-
-  function renderBarras(container, itens) {
-    if (!itens.length || itens.every((i) => !i.valor)) { container.innerHTML = vazioHtml; return; }
-    const max = Math.max(...itens.map((i) => i.valor), 1);
-    const total = itens.reduce((s, i) => s + i.valor, 0);
-    container.innerHTML = itens.map((i) => `
-      <div class="barra-grafico-linha" title="${escapeHtml(i.rotulo)}: ${plural(i.valor, "chamado", "chamados")} (${total ? Math.round((i.valor / total) * 100) : 0}%)">
-        <span class="rotulo-barra">${escapeHtml(i.rotulo)}</span>
-        <div class="trilha-barra"><div class="preenchimento-barra" style="width:${(i.valor / max) * 100}%${i.cor ? `;background:${i.cor}` : ""}"></div></div>
-        <span class="valor-barra">${i.valor}</span>
-      </div>
-    `).join("");
-  }
-
-  function renderPeriodo(container, subtituloEl, serie) {
-    const pontos = (serie && serie.pontos) || [];
-    if (subtituloEl) subtituloEl.textContent = serie ? serie.descricao : "";
-    if (!pontos.length || pontos.every((p) => p.total === 0)) { container.innerHTML = vazioHtml; return; }
-    const max = Math.max(...pontos.map((p) => p.total), 1);
-    const passoLegenda = pontos.length > 16 ? 3 : 1;
-    container.innerHTML = `
-      <div class="grafico-periodo ${pontos.length <= 8 ? "poucas-colunas" : ""}">
-        ${pontos.map((p, i) => `
-          <div class="coluna-periodo" title="${escapeHtml(p.detalhe)}: ${plural(p.total, "chamado", "chamados")}">
-            ${p.total && pontos.length <= 31 ? `<span class="valor-coluna">${p.total}</span>` : ""}
-            <div class="barra-vertical" style="height:${Math.max((p.total / max) * 100, p.total ? 4 : 1)}%"></div>
-            <span class="legenda-periodo">${i % passoLegenda === 0 ? escapeHtml(p.rotulo) : "&nbsp;"}</span>
-          </div>
-        `).join("")}
-      </div>
-    `;
-  }
-
-  function renderEmpilhado(container, porAndar, faixas, destaque) {
-    const entradas = Object.entries(porAndar || {});
-    const totais = entradas.map(([, f]) => faixas.reduce((s, fx) => s + (f[fx.chave] || 0), 0));
-    if (!entradas.length || totais.every((t) => t === 0)) { container.innerHTML = vazioHtml; return; }
-    const max = Math.max(...totais, 1);
-    const somaGeral = totais.reduce((s, t) => s + t, 0);
-    container.innerHTML = entradas.map(([andar, f], i) => {
-      const total = totais[i];
-      const segmentos = faixas.map((fx, idx) => (f[fx.chave]
-        ? `<i style="width:${(f[fx.chave] / max) * 100}%;background:${fx.cor || PALETA[idx % PALETA.length]}" title="${escapeHtml(fx.rotulo)}: ${f[fx.chave]}"></i>`
-        : "")).join("");
-      const detalhe = faixas.map((fx) => `${fx.rotulo} ${f[fx.chave] || 0}`).join(", ");
-      const fxDestaque = faixas.find((fx) => fx.chave === destaque);
-      const rotuloAndar = limparAndar(andar);
-      return `
-        <div class="barra-grafico-linha" title="${escapeHtml(rotuloAndar)}: ${total} chamados (${escapeHtml(detalhe)})">
-          <span class="rotulo-barra">${escapeHtml(rotuloAndar)}</span>
-          <div class="trilha-barra empilhada">${segmentos}</div>
-          <span class="valor-barra">${total}</span>
-        </div>
-        <div class="andar-total">${somaGeral ? Math.round((total / somaGeral) * 100) : 0}% do total${fxDestaque ? ` · ${escapeHtml(plural(f[destaque] || 0, ...(fxDestaque.rodape || [fxDestaque.rotulo.toLowerCase(), fxDestaque.rotulo.toLowerCase()])))}` : ""}</div>
-      `;
-    }).join("");
   }
 
   function legendaHtml(faixas) {
@@ -525,11 +442,6 @@ window.HRGDashboard = (function () {
     plural,
     limparAndar,
     percentualInt,
-    tendenciaHtml,
-    renderCartoes,
-    renderBarras,
-    renderPeriodo,
-    renderEmpilhado,
     legendaHtml,
     renderHeroCard,
     renderDonutCard,

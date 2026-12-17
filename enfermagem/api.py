@@ -8,7 +8,7 @@ from db import get_db
 from realtime import notificar_acesso, notificar_enfermagem, stream_sse
 from timeutils import (
     agora, para_texto, limite_periodo, janela_comparativa_anterior,
-    agrupar_por_dia, agrupar_por_hora, duracao_minutos,
+    calcular_comparativo, agrupar_por_dia, agrupar_por_hora, duracao_minutos,
     serie_periodo, inicio_janela_24h, validar_data_iso,
 )
 
@@ -22,15 +22,15 @@ from enfermagem.auth import (
     pode_configurar_sessao,
 )
 from enfermagem.constants import (
-    ANDARES, CATEGORIAS, CATEGORIA_OUTROS,
+    ANDARES, CATEGORIA_OUTROS,
     leito_valido, categoria_valida, opcao_valida,
-    gravidade_da_opcao, servico_hotelaria_da_opcao,
+    gravidade_da_opcao, servico_hotelaria_da_opcao, categorias_publicas,
     STATUS_PENDENTE, STATUS_EM_ATENDIMENTO, STATUS_FINALIZADO,
 )
 from enfermagem.leitos import leito_ativo, listar_leitos, definir_status_leito
 from enfermagem.models import ChamadoEnfermagem
 from enfermagem.serializers import chamado_to_dict
-from enfermagem.priority import calcular_prioridade, excedeu_sla, _tier, TEMPO_MINIMO_ATENDIMENTO_SEG
+from enfermagem.priority import calcular_prioridade, _tier
 
 from hotelaria.models import STATUS_FINALIZADO as HOTELARIA_STATUS_FINALIZADO
 from hotelaria.services import criar_chamado_hotelaria
@@ -167,10 +167,6 @@ def _construir_filtros(args, ignorar_periodo=False):
     return clausulas, params
 
 
-def _serializar_lista(chamados):
-    return [chamado_to_dict(c) for c in chamados]
-
-
 def _preparar_lista(chamados, ordenar="prioridade"):
     pares = [(c, calcular_prioridade(c)) for c in chamados]
 
@@ -185,20 +181,7 @@ def _preparar_lista(chamados, ordenar="prioridade"):
         finalizados.sort(key=lambda par: par[0].finalizado_em or par[0].criado_em, reverse=True)
         pares = ativos + finalizados
 
-    resultado = []
-    for chamado, prioridade in pares:
-        d = chamado_to_dict(chamado, incluir_prioridade=False)
-        d.update({
-            "prioridade": prioridade["tier"],
-            "prioridade_label": prioridade["tier_label"],
-            "prioridade_emoji": prioridade["tier_emoji"],
-            "prioridade_score": prioridade["score"],
-            "tempo_espera_min": prioridade["tempo_espera_min"],
-            "sla_min": prioridade["sla_min"],
-            "acima_do_tempo_esperado": excedeu_sla(prioridade["tier"], prioridade["tempo_espera_min"]),
-        })
-        resultado.append(d)
-    return resultado
+    return [chamado_to_dict(chamado, prioridade=prioridade) for chamado, prioridade in pares]
 
 
 def _chamado_ativo_no_leito(andar, leito):
@@ -702,7 +685,7 @@ def metricas():
         linhas = cursor.fetchall()
 
     chamados = [_row_para_chamado(r) for r in linhas]
-    serializados = _serializar_lista(chamados)
+    serializados = [chamado_to_dict(c) for c in chamados]
 
     prioridade = request.args.get("prioridade")
     if prioridade:
@@ -770,11 +753,7 @@ def metricas():
                 "SELECT COUNT(*) AS total FROM enfermagem_chamados WHERE " + " AND ".join(clausulas_ant), params_ant
             )
             total_anterior = cursor.fetchone()["total"]
-        if total_anterior > 0:
-            delta_percentual = round(((total - total_anterior) / total_anterior) * 100, 1)
-        else:
-            delta_percentual = 100.0 if total > 0 else 0.0
-        comparativo = {"total_anterior": total_anterior, "delta_percentual": delta_percentual}
+        comparativo = calcular_comparativo(total, total_anterior)
 
     return jsonify({
         "total": total,
@@ -802,16 +781,7 @@ def metricas():
 
 @api_bp.route("/opcoes", methods=["GET"])
 def opcoes():
-    categorias_json = {
-        nome: {
-            "cor": dados["cor"],
-            "icone": dados["icone"],
-            "descricao": dados["descricao"],
-            "opcoes": [texto for texto, _peso in dados["opcoes"]],
-        }
-        for nome, dados in CATEGORIAS.items()
-    }
-    return jsonify({"andares": ANDARES, "categorias": categorias_json})
+    return jsonify({"andares": ANDARES, "categorias": categorias_publicas()})
 
 
 @api_bp.route("/leitos", methods=["GET"])

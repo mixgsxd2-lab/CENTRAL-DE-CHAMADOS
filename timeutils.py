@@ -59,22 +59,6 @@ def formata_hora(dt):
     return dt.strftime("%H:%M")
 
 
-def formata_duracao(inicio, fim=None):
-    """'Xh Ymin' ou 'Ymin' entre dois datetimes (fim default = agora())."""
-    if inicio is None:
-        return None
-    if fim is None:
-        fim = agora()
-    segundos = int((fim - inicio).total_seconds())
-    if segundos < 0:
-        segundos = 0
-    minutos_totais = segundos // 60
-    horas, minutos = divmod(minutos_totais, 60)
-    if horas > 0:
-        return f"{horas}h {minutos:02d}min"
-    return f"{minutos}min"
-
-
 def duracao_minutos(inicio, fim=None):
     if inicio is None:
         return None
@@ -119,6 +103,15 @@ def janela_comparativa_anterior(periodo):
     if duracao.total_seconds() <= 0:
         return None
     return (inicio_atual - duracao, inicio_atual)
+
+
+def calcular_comparativo(total_atual, total_anterior):
+    """Calcula a variação percentual entre o período atual e o anterior."""
+    if total_anterior > 0:
+        delta = round(((total_atual - total_anterior) / total_anterior) * 100, 1)
+    else:
+        delta = 100.0 if total_atual > 0 else 0.0
+    return {"total_anterior": total_anterior, "delta_percentual": delta}
 
 
 def agrupar_por_dia(datas):

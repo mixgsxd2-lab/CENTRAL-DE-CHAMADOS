@@ -133,45 +133,9 @@ window.HRG = (function () {
     return { dados, resposta: resp };
   }
 
-  // ------------------------------------------------------------------
-  // Polling "educado": pausa quando a aba não está visível (economiza
-  // requisições em telas deixadas abertas por horas na Central/TV) e nunca
-  // deixa duas execuções de `fn` rodarem sobrepostas.
-  // ------------------------------------------------------------------
-  function pollWhileVisible(fn, intervaloMs) {
-    let executando = false;
-    let ativo = true;
-
-    async function tick() {
-      if (!ativo || document.hidden || executando) return;
-      executando = true;
-      try {
-        await fn();
-      } finally {
-        executando = false;
-      }
-    }
-
-    function aoMudarVisibilidade() {
-      if (!document.hidden) tick();
-    }
-
-    const idIntervalo = setInterval(tick, intervaloMs);
-    document.addEventListener("visibilitychange", aoMudarVisibilidade);
-    tick();
-
-    return {
-      parar() {
-        ativo = false;
-        clearInterval(idIntervalo);
-        document.removeEventListener("visibilitychange", aoMudarVisibilidade);
-      },
-    };
-  }
-
   // Detector simples de "os dados mudaram desde a última vez?" — usado para
-  // pular um re-render (e evitar flicker/perda de scroll) quando o polling
-  // trouxe exatamente o mesmo resultado de antes.
+  // pular um re-render (e evitar flicker/perda de scroll) quando os dados
+  // trazidos pelo servidor forem idênticos aos anteriores.
   function criarDetectorDeMudanca() {
     let ultimoHash = null;
     return function (dados) {
@@ -282,45 +246,6 @@ window.HRG = (function () {
   }
 
   // ------------------------------------------------------------------
-  // Menu de usuário no Header (dropdown acessível: clique fora / Esc)
-  // ------------------------------------------------------------------
-  function inicializarMenuUsuario() {
-    const menus = document.querySelectorAll("[data-menu-usuario]");
-    if (!menus.length) return;
-
-    function fecharTodos() {
-      menus.forEach((menu) => {
-        const trigger = menu.querySelector(".usuario-trigger");
-        const dropdown = menu.querySelector(".usuario-dropdown");
-        if (trigger) trigger.setAttribute("aria-expanded", "false");
-        if (dropdown) dropdown.hidden = true;
-      });
-    }
-
-    menus.forEach((menu) => {
-      const trigger = menu.querySelector(".usuario-trigger");
-      const dropdown = menu.querySelector(".usuario-dropdown");
-      if (!trigger || !dropdown) return;
-
-      trigger.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        const abrir = dropdown.hidden;
-        fecharTodos();
-        dropdown.hidden = !abrir;
-        trigger.setAttribute("aria-expanded", String(abrir));
-      });
-    });
-
-    document.addEventListener("click", (ev) => {
-      if (!ev.target.closest("[data-menu-usuario]")) fecharTodos();
-    });
-
-    document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape") fecharTodos();
-    });
-  }
-
-  // ------------------------------------------------------------------
   // PWA: registra o Service Worker e liga o botão "Instalar aplicativo"
   // quando o navegador disponibiliza `beforeinstallprompt`.
   // ------------------------------------------------------------------
@@ -418,20 +343,89 @@ window.HRG = (function () {
     els.forEach((el) => { el.textContent = saudacao; });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      inicializarMenuUsuario();
-      inicializarSidebarMobile();
-      inicializarSidebarDesktop();
-      inicializarSaudacaoTurno();
-      inicializarPWA();
-    });
-  } else {
-    inicializarMenuUsuario();
+  function inicializarUI() {
     inicializarSidebarMobile();
     inicializarSidebarDesktop();
     inicializarSaudacaoTurno();
     inicializarPWA();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", inicializarUI);
+  } else {
+    inicializarUI();
+  }
+
+  // ------------------------------------------------------------------
+  // Componentes visuais compartilhados: SLA, contagem regressiva e trilha
+  // ------------------------------------------------------------------
+  const LIMIAR_ALERTA_SLA = 0.7;
+
+  function seloTempoEspera(c, opcoes) {
+    const cfg = opcoes || {};
+    let nivel = "ok";
+    if (c.acima_do_tempo_esperado) {
+      nivel = "atrasado";
+    } else if (
+      c.sla_min &&
+      c.tempo_espera_min >= c.sla_min * LIMIAR_ALERTA_SLA &&
+      (!cfg.somentePendenteAlerta || c.status === "pendente")
+    ) {
+      nivel = "alerta";
+    }
+    const meta = c.sla_min != null ? ` <span class="meta-tempo">/ meta ${Math.round(c.sla_min)}min</span>` : "";
+    return `<span class="selo-tempo selo-tempo-${nivel}">⏱ ${formatarMinutos(c.tempo_espera_min)}${meta}</span>`;
+  }
+
+  // Contagem regressiva visual do tempo mínimo de atendimento (2 min).
+  // O servidor é quem valida a regra (devolve 409 se tentarem antes).
+  function criarContadorFinalizar() {
+    let timer = null;
+    function parar() {
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+    function iniciar(botao, restante, avisoEl) {
+      parar();
+      const aviso = avisoEl || document.getElementById("avisoTempoMinimo");
+      const fim = Date.now() + (restante || 0) * 1000;
+      const atualizar = () => {
+        const seg = Math.ceil((fim - Date.now()) / 1000);
+        if (!document.body.contains(botao)) { parar(); return; }
+        if (seg > 0) {
+          botao.disabled = true;
+          botao.textContent = `Finalizar atendimento (${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")})`;
+          if (aviso) { aviso.hidden = false; aviso.textContent = "Tempo mínimo de atendimento: 2 minutos após assumir o chamado."; }
+        } else {
+          parar();
+          botao.disabled = false;
+          botao.textContent = "Finalizar atendimento";
+          if (aviso) aviso.hidden = true;
+        }
+      };
+      atualizar();
+      if (restante > 0) timer = setInterval(atualizar, 1000);
+    }
+    return { iniciar, parar };
+  }
+
+  function trilhaStatusHtml(passos, statusAtual) {
+    const ordemAtual = passos.findIndex((p) => p.chave === statusAtual);
+    return passos.map((p, i) => {
+      let classe = "";
+      if (i < ordemAtual) classe = "concluido";
+      else if (i === ordemAtual) classe = "ativo";
+      const numero = i < ordemAtual ? "✓" : i + 1;
+      const linha = i < passos.length - 1
+        ? `<div class="linha-status ${i < ordemAtual ? "preenchida" : ""}"></div>`
+        : "";
+      return `
+        <div class="passo-status ${classe}">
+          <div class="bola">${numero}</div>
+          <span class="rotulo-passo">${escapeHtml(p.rotulo)}</span>
+        </div>
+        ${linha}
+      `;
+    }).join("");
   }
 
   // ------------------------------------------------------------------
@@ -667,13 +661,15 @@ window.HRG = (function () {
     debounce,
     toast,
     fetchJSON,
-    pollWhileVisible,
     ouvirEventos,
     criarDetectorDeMudanca,
     fecharComEsc,
     comBotaoTravado,
     tocarAlertaNovoChamado,
     criarDetectorDeNovosChamados,
+    seloTempoEspera,
+    criarContadorFinalizar,
+    trilhaStatusHtml,
     cartaoProfissionalPacienteHtml,
     chipResponsavelHtml,
     blocoResponsavelModalHtml,

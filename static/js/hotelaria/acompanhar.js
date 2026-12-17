@@ -55,26 +55,6 @@
     if (aviso) aviso.hidden = !mostrar;
   }
 
-  function trilhaHtml() {
-    const ordemAtual = PASSOS.findIndex((p) => p.chave === chamado.status);
-    return PASSOS.map((p, i) => {
-      let classe = "";
-      if (i < ordemAtual) classe = "concluido";
-      else if (i === ordemAtual) classe = "ativo";
-      const numero = i < ordemAtual ? "✓" : i + 1;
-      const linha = i < PASSOS.length - 1
-        ? `<div class="linha-status ${i < ordemAtual ? "preenchida" : ""}"></div>`
-        : "";
-      return `
-        <div class="passo-status ${classe}">
-          <div class="bola">${numero}</div>
-          <span class="rotulo-passo">${p.rotulo}</span>
-        </div>
-        ${linha}
-      `;
-    }).join("");
-  }
-
   function render() {
     if (!chamado) return;
     subtitulo.textContent = `${chamado.servico_nome} · Leito ${chamado.leito}`;
@@ -86,7 +66,7 @@
       </p>
       <div class="cartao-status surgir">
         <span class="selo-status-grande ${chamado.status}">${ROTULO_STATUS[chamado.status] || escapeHtml(chamado.status)}</span>
-        <div class="trilha-status">${trilhaHtml()}</div>
+        <div class="trilha-status">${HRG.trilhaStatusHtml(PASSOS, chamado.status)}</div>
         ${HRG.cartaoProfissionalPacienteHtml(chamado, {
           equipe: "Equipe de Hotelaria",
           objeto: "pedido",

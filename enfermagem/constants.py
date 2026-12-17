@@ -140,6 +140,20 @@ def servico_hotelaria_da_opcao(subopcao):
     return None
 
 
+def categorias_publicas():
+    """Versão das categorias sem os pesos de gravidade (uso interno do motor
+    de prioridade) — apenas o que a tela do paciente e a API pública expõem."""
+    return {
+        nome: {
+            "cor": dados["cor"],
+            "icone": dados["icone"],
+            "descricao": dados["descricao"],
+            "opcoes": [texto for texto, _peso in dados["opcoes"]],
+        }
+        for nome, dados in CATEGORIAS.items()
+    }
+
+
 # ---------------------------------------------------------------------------
 # Status e prioridade
 # ---------------------------------------------------------------------------

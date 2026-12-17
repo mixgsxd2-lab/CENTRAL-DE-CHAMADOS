@@ -2,23 +2,8 @@
   "use strict";
 
   const escapeHtml = HRG.escapeHtml;
-  const formatarMinutos = HRG.formatarMinutos;
-
-  // Meta de espera (30 min, ver hotelaria/models.py::META_ESPERA_MIN) —
-  // mesmo selo de tempo da Central de Enfermagem: normal, alerta a partir de
-  // 70% da meta e "atrasado" quando passa da meta.
-  const LIMIAR_ALERTA_SLA = 0.7;
-
-  function nivelTempoEspera(c) {
-    if (c.acima_do_tempo_esperado) return "atrasado";
-    if (c.status === "pendente" && c.sla_min && c.tempo_espera_min >= c.sla_min * LIMIAR_ALERTA_SLA) return "alerta";
-    return "ok";
-  }
-
-  function seloTempoEspera(c) {
-    const meta = c.sla_min != null ? ` <span class="meta-tempo">/ meta ${Math.round(c.sla_min)}min</span>` : "";
-    return `<span class="selo-tempo selo-tempo-${nivelTempoEspera(c)}">⏱ ${formatarMinutos(c.tempo_espera_min)}${meta}</span>`;
-  }
+  const seloTempoEspera = (c) => HRG.seloTempoEspera(c, { somentePendenteAlerta: true });
+  const contadorFinalizar = HRG.criarContadorFinalizar();
 
   // Central de Hotelaria mostra apenas chamados que ainda precisam de ação
   // (pendentes e em andamento). Finalizados vivem só na tela de Histórico.
@@ -34,7 +19,6 @@
   const fundoModal = document.getElementById("fundoModal");
   const modalChamado = document.getElementById("modalChamado");
 
-  const filtros = {};
   let chamadoAbertoId = null;
   let controladorPollingModal = null;
   let ultimoSnapshotModal = null;
@@ -238,35 +222,8 @@
     const btnFinalizar = document.getElementById("botaoFinalizar");
     if (btnFinalizar) {
       btnFinalizar.addEventListener("click", () => HRG.comBotaoTravado(btnFinalizar, () => alterarStatus(c.id, "finalizado")));
-      iniciarContagemFinalizar(btnFinalizar, c.segundos_ate_finalizar || 0);
+      contadorFinalizar.iniciar(btnFinalizar, c.segundos_ate_finalizar || 0);
     }
-  }
-
-  // Tempo mínimo de atendimento (2 min): o botão "Finalizar" fica bloqueado
-  // com contagem regressiva — mesmo padrão da Central de Enfermagem. O
-  // servidor é quem decide (devolve 409 se tentarem antes), aqui é só a
-  // indicação visual.
-  let timerFinalizar = null;
-  function iniciarContagemFinalizar(botao, restante) {
-    clearInterval(timerFinalizar);
-    const aviso = document.getElementById("avisoTempoMinimo");
-    const fim = Date.now() + restante * 1000;
-    const atualizar = () => {
-      const seg = Math.ceil((fim - Date.now()) / 1000);
-      if (!document.body.contains(botao)) { clearInterval(timerFinalizar); return; }
-      if (seg > 0) {
-        botao.disabled = true;
-        botao.textContent = `Finalizar atendimento (${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")})`;
-        if (aviso) { aviso.hidden = false; aviso.textContent = "Tempo mínimo de atendimento: 2 minutos após assumir o chamado."; }
-      } else {
-        clearInterval(timerFinalizar);
-        botao.disabled = false;
-        botao.textContent = "Finalizar atendimento";
-        if (aviso) aviso.hidden = true;
-      }
-    };
-    atualizar();
-    if (restante > 0) timerFinalizar = setInterval(atualizar, 1000);
   }
 
   function rotuloStatus(status) {
@@ -274,7 +231,7 @@
   }
 
   function fecharModal() {
-    clearInterval(timerFinalizar);
+    contadorFinalizar.parar();
     fundoModal.classList.remove("aberto");
     chamadoAbertoId = null;
     pararPollingModal();

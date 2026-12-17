@@ -2,23 +2,18 @@
 import io
 
 from flask import (
-    Blueprint, Response, abort, current_app, flash, g, make_response, redirect, render_template, request,
-    session, url_for,
+    Blueprint, Response, abort, g, make_response, redirect, render_template, request, url_for,
 )
 
 from db import get_db
-from ratelimit import esta_bloqueado, limpar_chave, registrar_falha
 from realtime import notificar_acesso
-from andares import andar_label, leito_valido as _leito_valido_andares
-from auth_api import destino_seguro_pos_login, resumo_usuario_header
+from andares import leito_valido as _leito_valido_andares
 from enfermagem.acesso import conceder_acesso, obter_token, token_valido
 from enfermagem.auth import (
-    acesso_paciente_requerido, andares_permitidos_sessao, andares_visiveis_sessao,
-    autenticar_usuario_com_motivo, limpar_sessao_enfermagem, login_requerido,
-    permissao_configuracoes_requerida, pode_configurar_sessao,
-    registrar_sessao_enfermagem,
+    acesso_paciente_requerido, andares_visiveis_sessao, auth_enfermagem,
+    limpar_sessao_enfermagem, login_requerido, permissao_configuracoes_requerida,
 )
-from enfermagem.constants import CATEGORIAS
+from enfermagem.constants import CATEGORIAS, categorias_publicas
 from enfermagem.leitos import leito_ativo, listar_leitos
 
 pages_bp = Blueprint("enfermagem_pages", __name__, url_prefix="/enfermagem")
@@ -26,22 +21,7 @@ pages_bp = Blueprint("enfermagem_pages", __name__, url_prefix="/enfermagem")
 
 @pages_bp.context_processor
 def _injetar_permissoes_enfermagem():
-    restritos = andares_permitidos_sessao()
-    labels_restritos = [andar_label(a) for a in restritos] if restritos is not None else None
-    pode_configurar = pode_configurar_sessao()
-    usuario_header = None
-    if session.get("enfermagem_logado"):
-        usuario_header = resumo_usuario_header(
-            session.get("enfermagem_usuario"),
-            origem=session.get("enfermagem_auth_origem", "local"),
-            pode_configurar=pode_configurar,
-            andares_restritos=labels_restritos,
-        )
-    return {
-        "enfermagem_pode_configurar": pode_configurar,
-        "enfermagem_andares_restritos": labels_restritos,
-        "enfermagem_usuario_header": usuario_header,
-    }
+    return auth_enfermagem.contexto_template()
 
 
 def url_acesso_paciente(andar=None, leito=None):
@@ -54,20 +34,6 @@ def url_acesso_paciente(andar=None, leito=None):
     if andar and leito:
         params.update(andar=andar, leito=leito)
     return url_for("enfermagem_pages.paciente_inicio", _external=True, **params)
-
-
-def _categorias_publicas():
-    """Versão das categorias sem os pesos de gravidade (uso interno do
-    motor de prioridade) — só o que a tela do paciente precisa exibir."""
-    return {
-        nome: {
-            "cor": dados["cor"],
-            "icone": dados["icone"],
-            "descricao": dados["descricao"],
-            "opcoes": [texto for texto, _peso in dados["opcoes"]],
-        }
-        for nome, dados in CATEGORIAS.items()
-    }
 
 
 def _sem_cache(resposta):
@@ -117,7 +83,7 @@ def _tela_paciente():
 
     return _sem_cache(render_template(
         "enfermagem/paciente.html",
-        categorias=_categorias_publicas(),
+        categorias=categorias_publicas(),
         leito_preenchido={"andar": andar, "leito": leito},
     ))
 
@@ -159,30 +125,7 @@ def acompanhar(chamado_id):
 # ---------------------------------------------------------------------------
 @pages_bp.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == "POST":
-        usuario = request.form.get("usuario", "").strip()
-        senha = request.form.get("senha", "").strip()
-        ip = request.remote_addr or "desconhecido"
-        chave_ip = f"enfermagem:ip:{ip}"
-        chave_usr = f"enfermagem:usr:{ip}:{usuario.lower()}"
-
-        if esta_bloqueado(chave_ip, max_tentativas=40) or esta_bloqueado(chave_usr, max_tentativas=8):
-            flash("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.")
-            return render_template("enfermagem/login.html"), 429
-
-        perfil, erro = autenticar_usuario_com_motivo(usuario, senha)
-        if perfil is not None:
-            limpar_chave(chave_usr)
-            registrar_sessao_enfermagem(perfil)
-            padrao = url_for("enfermagem_pages.central")
-            proximo = destino_seguro_pos_login(request.args.get("proximo"), padrao)
-            if not perfil["pode_configurar"] and proximo.startswith("/enfermagem/configuracoes"):
-                proximo = padrao
-            return redirect(proximo)
-        registrar_falha(chave_ip)
-        registrar_falha(chave_usr)
-        flash(erro or "Usuário ou senha inválidos.")
-    return render_template("enfermagem/login.html")
+    return auth_enfermagem.processar_login()
 
 
 @pages_bp.route("/logout", methods=["POST"])

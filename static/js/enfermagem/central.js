@@ -3,23 +3,8 @@
 
   const escapeHtml = HRG.escapeHtml;
   const formatarMinutos = HRG.formatarMinutos;
-
-  // A partir de quanto da meta do SLA já consumida o selo de tempo de
-  // espera passa de "ok" para "alerta" (antes de efetivamente estourar e
-  // virar "atrasado", que é quem manda no `acima_do_tempo_esperado` vindo
-  // do backend — ver enfermagem/priority.py::excedeu_sla).
-  const LIMIAR_ALERTA_SLA = 0.7;
-
-  function nivelTempoEspera(c) {
-    if (c.acima_do_tempo_esperado) return "atrasado";
-    if (c.sla_min && c.tempo_espera_min >= c.sla_min * LIMIAR_ALERTA_SLA) return "alerta";
-    return "ok";
-  }
-
-  function seloTempoEspera(c) {
-    const meta = c.sla_min != null ? ` <span class="meta-tempo">/ meta ${Math.round(c.sla_min)}min</span>` : "";
-    return `<span class="selo-tempo selo-tempo-${nivelTempoEspera(c)}">⏱ ${formatarMinutos(c.tempo_espera_min)}${meta}</span>`;
-  }
+  const seloTempoEspera = (c) => HRG.seloTempoEspera(c);
+  const contadorFinalizar = HRG.criarContadorFinalizar();
 
   const lista = document.getElementById("listaChamados");
   const fundoModal = document.getElementById("fundoModal");
@@ -176,7 +161,7 @@
   }
 
   function fecharModal() {
-    clearInterval(timerFinalizar);
+    contadorFinalizar.parar();
     fundoModal.classList.remove("aberto");
     chamadoAbertoId = null;
     atribuicaoAberta = false;
@@ -331,34 +316,8 @@
     const btnFinalizar = document.getElementById("botaoFinalizar");
     if (btnFinalizar) {
       btnFinalizar.addEventListener("click", () => HRG.comBotaoTravado(btnFinalizar, () => finalizar(c.id)));
-      iniciarContagemFinalizar(btnFinalizar, c.segundos_ate_finalizar || 0);
+      contadorFinalizar.iniciar(btnFinalizar, c.segundos_ate_finalizar || 0);
     }
-  }
-
-  // Tempo mínimo de atendimento (2 min): o botão "Finalizar" fica bloqueado
-  // com contagem regressiva. O servidor é quem decide (devolve 409 se
-  // tentarem antes), aqui é só a indicação visual.
-  let timerFinalizar = null;
-  function iniciarContagemFinalizar(botao, restante) {
-    clearInterval(timerFinalizar);
-    const aviso = document.getElementById("avisoTempoMinimo");
-    const fim = Date.now() + restante * 1000;
-    const atualizar = () => {
-      const seg = Math.ceil((fim - Date.now()) / 1000);
-      if (!document.body.contains(botao)) { clearInterval(timerFinalizar); return; }
-      if (seg > 0) {
-        botao.disabled = true;
-        botao.textContent = `Finalizar atendimento (${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")})`;
-        if (aviso) { aviso.hidden = false; aviso.textContent = "Tempo mínimo de atendimento: 2 minutos após assumir o chamado."; }
-      } else {
-        clearInterval(timerFinalizar);
-        botao.disabled = false;
-        botao.textContent = "Finalizar atendimento";
-        if (aviso) aviso.hidden = true;
-      }
-    };
-    atualizar();
-    if (restante > 0) timerFinalizar = setInterval(atualizar, 1000);
   }
 
   async function assumir(id, profissionalResponsavel) {

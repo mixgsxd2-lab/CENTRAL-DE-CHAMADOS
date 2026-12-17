@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 from auth_api import formatar_profissional
-from timeutils import formata_data_br, formata_hora, duracao_minutos
+from timeutils import formata_data_br, formata_hora
 from enfermagem.constants import STATUS_LABELS
 from enfermagem.priority import calcular_prioridade, excedeu_sla
 
 
-def chamado_to_dict(chamado, incluir_prioridade=True):
+def chamado_to_dict(chamado, incluir_prioridade=True, prioridade=None):
     prof = formatar_profissional(chamado.profissional_responsavel)
     dados = {
         "id": chamado.id,
@@ -33,13 +33,13 @@ def chamado_to_dict(chamado, incluir_prioridade=True):
     }
 
     if incluir_prioridade:
-        prioridade = calcular_prioridade(chamado)
-        dados["prioridade"] = prioridade["tier"]
-        dados["prioridade_label"] = prioridade["tier_label"]
-        dados["prioridade_emoji"] = prioridade["tier_emoji"]
-        dados["prioridade_score"] = prioridade["score"]
-        dados["tempo_espera_min"] = prioridade["tempo_espera_min"]
-        dados["sla_min"] = prioridade["sla_min"]
-        dados["acima_do_tempo_esperado"] = excedeu_sla(prioridade["tier"], prioridade["tempo_espera_min"])
+        prio = prioridade if prioridade is not None else calcular_prioridade(chamado)
+        dados["prioridade"] = prio["tier"]
+        dados["prioridade_label"] = prio["tier_label"]
+        dados["prioridade_emoji"] = prio["tier_emoji"]
+        dados["prioridade_score"] = prio["score"]
+        dados["tempo_espera_min"] = prio["tempo_espera_min"]
+        dados["sla_min"] = prio["sla_min"]
+        dados["acima_do_tempo_esperado"] = excedeu_sla(prio["tier"], prio["tempo_espera_min"])
 
     return dados

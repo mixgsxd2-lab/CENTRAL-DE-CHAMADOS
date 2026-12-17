@@ -36,19 +36,6 @@ def listar_leitos():
     ]
 
 
-def andares_ativos():
-    """Mesmo formato de `andares.py::ANDARES` ({andar: [leitos]}), mas só
-    com os leitos ativos — para a tela do paciente."""
-    db = get_db()
-    inativos = _inativos(db)
-    if not inativos:
-        return ANDARES
-    return {
-        andar: [leito for leito in leitos if (andar, leito) not in inativos]
-        for andar, leitos in ANDARES.items()
-    }
-
-
 def leito_ativo(andar, leito):
     """Usado na criação de chamados: um leito desativado não pode abrir um
     chamado novo, mesmo que a tela do paciente esteja em cache antigo."""

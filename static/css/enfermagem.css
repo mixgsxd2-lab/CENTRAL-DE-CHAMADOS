@@ -63,12 +63,6 @@
 
 .cartao-passo { background: var(--branco); border-radius: var(--raio); padding: 22px; box-shadow: var(--sombra); }
 
-.aviso-lgpd {
-  margin-top: 18px; display: flex; gap: 10px; align-items: flex-start;
-  background: var(--primaria-clara); border-radius: 12px; padding: 12px 14px;
-  font-size: 0.8rem; color: var(--primaria-escura); line-height: 1.4;
-}
-
 .resumo-linha {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 12px 0; border-bottom: 1px solid var(--borda); font-size: 0.92rem;

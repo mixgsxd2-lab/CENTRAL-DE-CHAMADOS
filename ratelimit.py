@@ -70,9 +70,3 @@ def permitido(chave, max_tentativas=8, janela_segundos=300):
         marcas.append(agora)
         _faxina_se_preciso(limite_inferior)
         return True
-
-
-def limpar_para_testes():
-    """Usado apenas por testes/depuração manual."""
-    with _lock:
-        _tentativas.clear()

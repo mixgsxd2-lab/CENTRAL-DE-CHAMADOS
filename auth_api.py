@@ -3,7 +3,6 @@
 
 Implementa o contrato:
   - POST {AUTH_API_URL}/api/auth/login
-  - GET  {AUTH_API_URL}/api/auth/me
 
 Observações de segurança do contrato:
   - O token Sanctum nunca é registrado em logs e não deve ser gravado em
@@ -281,46 +280,3 @@ def resumo_usuario_header(nome, origem="local", pode_configurar=False, andares_r
         "subtitulo": subtitulo,
         "origem": origem,
     }
-
-
-def consultar_me(token, cfg=None):
-    """Consulta GET {AUTH_API_URL}/api/auth/me usando um token Bearer Sanctum."""
-    cfg = cfg or current_app.config
-    base_url = (cfg.get("AUTH_API_URL") or "").strip().rstrip("/")
-    if not base_url or not token:
-        return ResultadoAuthAPI(ok=False, status_http=None, erro="API ou token ausente.")
-
-    url = f"{base_url}/api/auth/me"
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/json",
-    }
-    if cfg.get("AUTH_API_HOST"):
-        headers["Host"] = cfg["AUTH_API_HOST"]
-    req = urllib.request.Request(
-        url,
-        headers=headers,
-        method="GET",
-    )
-    timeout = float(cfg.get("AUTH_API_TIMEOUT", 10))
-    ssl_ctx = _contexto_ssl(cfg)
-
-    try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ssl_ctx) as resp:
-            payload = _extrair_json(resp.read())
-            dados = payload.get("data") if isinstance(payload, dict) else None
-            if not isinstance(dados, dict):
-                return ResultadoAuthAPI(ok=False, status_http=resp.status, erro="Resposta inválida de /api/auth/me.")
-            return ResultadoAuthAPI(
-                ok=True,
-                status_http=resp.status,
-                dados={
-                    "roles": list(dados.get("roles") or []),
-                    "permissions": list(dados.get("permissions") or []),
-                },
-            )
-    except urllib.error.HTTPError as exc:
-        return ResultadoAuthAPI(ok=False, status_http=exc.code, erro="Sessão inválida ou expirada na API Central.")
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        logger.warning("Falha de comunicação com /api/auth/me: %s", type(exc).__name__)
-        return ResultadoAuthAPI(ok=False, status_http=None, erro="Falha de comunicação com a API Central.")

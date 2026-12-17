@@ -1,12 +1,10 @@
 /* ==========================================================================
    Hospital Rio Grande — design system compartilhado por Enfermagem e
-   Hotelaria (`@import`ado por static/css/enfermagem.css e
-   static/css/hotelaria.css). Antes, os dois arquivos mantinham cópias quase
-   idênticas de botões, cabeçalho admin, cartões de dashboard, filtros e
-   modal — qualquer ajuste de identidade visual precisava ser feito duas
-   vezes, e as duas cópias já tinham começado a divergir em detalhes. Este
-   arquivo é a fonte única dessas peças; cada CSS de módulo mantém só o que
-   é realmente específico dele (fluxo do paciente, chat, kanban).
+   Hotelaria (usado diretamente pela Hotelaria e `@import`ado por
+   static/css/enfermagem.css). Concentra tokens de cor, tipografia, sidebar
+   administrativa, dashboards Bento, filtros, modais, portal e telas de
+   acompanhamento; static/css/enfermagem.css mantém apenas o fluxo do paciente
+   e as telas de Configurações.
    ========================================================================== */
 
 @font-face {
@@ -585,32 +583,23 @@ svg {
   color: var(--critica);
 }
 
-/* Badge de tendência (comparativo com o período anterior). */
-.tendencia {
-  font-size: 0.74rem;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 3px 8px;
+.servico-etiqueta {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: var(--primaria-clara);
+  color: var(--primaria);
+  padding: 3px 9px;
   border-radius: 20px;
-  background: var(--primaria-clara);
-  color: var(--grafico-2);
 }
 
-.tendencia-alta {
-  background: var(--primaria-suave);
-  color: var(--grafico-1);
-}
-
-.tendencia-baixa {
-  background: var(--primaria-clara);
-  color: var(--grafico-2);
-}
-
-.tendencia-neutra {
-  background: var(--grafico-trilha);
-  color: var(--texto-suave);
+.avaliacao-exibicao {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #92720a;
+  font-weight: 700;
 }
 
 /* ==========================================================================
@@ -1047,250 +1036,10 @@ svg {
 
 
 /* ==========================================================================
-   Cabeçalho administrativo (Dashboard/Central/Histórico dos dois módulos)
+   Base administrativa, avatar de usuário e botão PWA
    ========================================================================== */
 .app-admin {
   min-height: 100vh;
-}
-
-.topo-admin,
-.topo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 28px;
-  background: var(--branco);
-  border-bottom: 1px solid var(--borda);
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.marca-admin,
-.marca {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-weight: 800;
-  font-size: 1.15rem;
-  color: var(--primaria);
-}
-
-.marca-admin .selo-admin,
-.marca .selo {
-  width: 38px;
-  height: 38px;
-  object-fit: contain;
-  display: block;
-}
-
-.titulos-admin h1 {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--primaria);
-}
-
-.titulos-admin span,
-.marca .subtitulo {
-  display: block;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 2px;
-  color: var(--texto-suave);
-  text-transform: uppercase;
-}
-
-.nav-admin,
-.topo nav {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.nav-admin a,
-.topo nav a,
-.botao-sair {
-  min-height: var(--alvo-toque-min);
-  display: inline-flex;
-  align-items: center;
-  padding: 9px 16px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: var(--texto-suave);
-  border: none;
-  background: transparent;
-}
-
-.nav-admin a:hover,
-.topo nav a:hover,
-.botao-sair:hover,
-.nav-admin a.ativo,
-.topo nav a.ativo {
-  background: var(--primaria-clara);
-  color: var(--primaria);
-}
-
-/* Header moderno (3 zonas fluidas: marca à esquerda, navegação centralizada, perfil à direita) */
-.topo-admin.topo-moderno {
-  display: block;
-  padding: 0 32px;
-  background: rgba(255, 255, 255, 0.94);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-  position: sticky;
-  top: 0;
-  z-index: 60;
-}
-
-.topo-interno {
-  width: 100%;
-  min-height: 70px;
-  margin: 0;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 24px;
-  padding: 10px 0;
-}
-
-.marca-link {
-  justify-self: start;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.marca-link .selo-admin {
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-}
-
-.topo-moderno .titulos-admin {
-  min-width: 0;
-}
-
-.topo-moderno .titulo-linha {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.topo-moderno .titulos-admin h1 {
-  font-size: 1.12rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  color: var(--primaria);
-  margin: 0;
-}
-
-.topo-moderno .subtitulo-marca {
-  display: block;
-  font-size: 0.67rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  color: var(--texto-suave);
-  text-transform: uppercase;
-  margin-top: 2px;
-}
-
-.selo-escopo {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--primaria-clara);
-  color: var(--primaria);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  line-height: 1.4;
-}
-
-.nav-admin.nav-trilha {
-  justify-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  background: #f1f5f9;
-  border: 1px solid rgba(15, 23, 42, 0.05);
-  border-radius: 12px;
-}
-
-.nav-admin.nav-trilha a {
-  min-height: 38px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 18px;
-  border-radius: 9px;
-  font-weight: 600;
-  font-size: 0.89rem;
-  color: var(--texto-suave);
-  text-decoration: none;
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-  white-space: nowrap;
-}
-
-.nav-admin.nav-trilha a svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  opacity: 0.78;
-}
-
-.nav-admin.nav-trilha a:hover {
-  color: var(--texto);
-  background: rgba(255, 255, 255, 0.65);
-}
-
-.nav-admin.nav-trilha a.ativo {
-  background: var(--branco);
-  color: var(--primaria);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 1px rgba(15, 23, 42, 0.04);
-}
-
-.nav-admin.nav-trilha a.ativo svg {
-  opacity: 1;
-}
-
-.menu-usuario {
-  justify-self: end;
-  position: relative;
-}
-
-.usuario-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 14px 5px 5px;
-  background: var(--branco);
-  border: 1px solid var(--borda);
-  border-radius: 999px;
-  cursor: pointer;
-  color: var(--texto);
-  font-family: inherit;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-  max-width: 280px;
-}
-
-.usuario-trigger:hover,
-.usuario-trigger[aria-expanded="true"] {
-  border-color: rgba(15, 23, 42, 0.18);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
-  background: #fafcff;
 }
 
 .usuario-avatar {
@@ -1306,149 +1055,6 @@ svg {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.usuario-avatar-lg {
-  width: 38px;
-  height: 38px;
-  font-size: 0.85rem;
-}
-
-.usuario-info-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-  line-height: 1.15;
-}
-
-.usuario-nome-btn {
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: var(--texto);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 180px;
-}
-
-.usuario-papel-btn {
-  font-size: 0.69rem;
-  font-weight: 600;
-  color: var(--texto-suave);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 180px;
-  margin-top: 1px;
-}
-
-.usuario-chevron {
-  width: 15px;
-  height: 15px;
-  color: var(--texto-suave);
-  flex-shrink: 0;
-  transition: transform 0.18s ease;
-}
-
-.usuario-trigger[aria-expanded="true"] .usuario-chevron {
-  transform: rotate(180deg);
-}
-
-.usuario-dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  min-width: 248px;
-  max-width: 300px;
-  background: var(--branco);
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  border-radius: 14px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
-  padding: 6px;
-  z-index: 80;
-  animation: dropdownSurgir 0.14s ease-out;
-}
-
-@keyframes dropdownSurgir {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.usuario-dropdown-cabecalho {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 10px 9px;
-}
-
-.usuario-dropdown-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.usuario-dropdown-nome {
-  font-size: 0.86rem;
-  font-weight: 700;
-  color: var(--texto);
-  line-height: 1.25;
-  word-break: break-word;
-}
-
-.usuario-dropdown-papel {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--texto-suave);
-  margin-top: 2px;
-}
-
-.usuario-dropdown-divisor {
-  height: 1px;
-  background: var(--borda);
-  margin: 4px 6px;
-}
-
-.usuario-dropdown-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 9px 10px;
-  border-radius: 9px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-decoration: none;
-  color: var(--texto);
-  transition: background-color 0.14s ease, color 0.14s ease;
-}
-
-.usuario-dropdown-item svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-
-.usuario-dropdown-sair {
-  color: #b91c1c;
-}
-
-.usuario-dropdown-sair:hover {
-  background: #fef2f2;
-  color: #991b1b;
-}
-
-.usuario-dropdown-btn {
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-family: inherit;
-  text-align: left;
-}
-
-.usuario-dropdown-btn:hover {
-  background: var(--primaria-clara);
-  color: var(--primaria);
 }
 
 .portal-instalar-wrap {
@@ -1483,46 +1089,6 @@ svg {
 .botao-instalar-pwa svg {
   width: 16px;
   height: 16px;
-}
-
-@media (max-width: 960px) {
-  .topo-interno {
-    grid-template-columns: 1fr auto;
-    row-gap: 10px;
-  }
-
-  .nav-admin.nav-trilha {
-    grid-column: 1 / -1;
-    order: 3;
-    justify-self: stretch;
-    justify-content: center;
-    overflow-x: auto;
-  }
-}
-
-@media (max-width: 600px) {
-  .topo-admin.topo-moderno {
-    padding: 0 14px;
-  }
-
-  .usuario-info-btn {
-    display: none;
-  }
-
-  .usuario-trigger {
-    padding: 4px 8px 4px 4px;
-    gap: 5px;
-  }
-
-  .nav-admin.nav-trilha a {
-    padding: 6px 10px;
-    font-size: 0.8rem;
-  }
-
-  .nav-admin.nav-trilha a svg {
-    width: 14px;
-    height: 14px;
-  }
 }
 
 /* ==========================================================================
@@ -2437,150 +2003,8 @@ svg {
 }
 
 /* ==========================================================================
-   Dashboard: cartões e gráficos de barra (compartilhado)
+   Dashboard: controles compartilhados (seletor de período, legenda e vazio)
    ========================================================================== */
-.grade-cartoes-dash {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.cartao-dash {
-  background: var(--branco);
-  border-radius: 18px;
-  padding: 20px;
-  box-shadow: var(--sombra);
-  border: 1px solid #e8eff7;
-}
-
-.cartao-dash .rotulo-dash {
-  font-size: 0.78rem;
-  color: var(--texto-suave);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .5px;
-}
-
-.cartao-dash .valor-dash {
-  font-size: 2rem;
-  font-weight: 800;
-  margin-top: 6px;
-  color: var(--grafico-1);
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.cartao-dash.destaque {
-  background: linear-gradient(160deg, #ffffff 55%, var(--primaria-clara));
-}
-
-.cartao-dash.destaque .valor-dash {
-  color: var(--grafico-2);
-}
-
-.cartao-dash.acento-critica .valor-dash {
-  color: var(--critica);
-}
-
-.grade-graficos {
-  display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  gap: 16px;
-}
-
-.painel-grafico {
-  background: var(--branco);
-  border-radius: 18px;
-  padding: 20px;
-  box-shadow: var(--sombra);
-  border: 1px solid #e8eff7;
-}
-
-.painel-grafico h3 {
-  margin: 0 0 16px;
-  font-size: 1rem;
-}
-
-.barra-grafico-linha {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.barra-grafico-linha .rotulo-barra {
-  width: 130px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--texto-suave);
-  flex-shrink: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.barra-grafico-linha .trilha-barra {
-  flex: 1;
-  background: var(--grafico-trilha);
-  border-radius: 8px;
-  height: 14px;
-  overflow: hidden;
-}
-
-.barra-grafico-linha .preenchimento-barra {
-  height: 100%;
-  background: linear-gradient(90deg, var(--grafico-4), var(--grafico-2));
-  border-radius: 8px;
-}
-
-.barra-grafico-linha .valor-barra {
-  width: 32px;
-  text-align: right;
-  font-weight: 700;
-  font-size: 0.82rem;
-  flex-shrink: 0;
-}
-
-.grafico-periodo {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  height: 160px;
-  padding-top: 10px;
-}
-
-.coluna-periodo {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  justify-content: flex-end;
-  height: 100%;
-  min-width: 0;
-}
-
-.coluna-periodo .barra-vertical {
-  width: 100%;
-  background: linear-gradient(180deg, var(--grafico-3), var(--grafico-2));
-  border-radius: 6px 6px 2px 2px;
-  min-height: 4px;
-}
-
-.coluna-periodo:hover .barra-vertical {
-  background: linear-gradient(180deg, var(--grafico-2), var(--grafico-1));
-}
-
-.coluna-periodo .legenda-periodo {
-  font-size: 0.62rem;
-  color: var(--texto-suave);
-  white-space: nowrap;
-}
-
-/* Seletor de período do Dashboard (Hoje | 7 dias | 30 dias | Tudo). */
 .seletor-periodo {
   display: inline-flex;
   background: var(--branco);
@@ -2612,25 +2036,6 @@ svg {
   color: #fff;
 }
 
-.topo-painel-grafico {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-
-.topo-painel-grafico h3 {
-  margin: 0;
-}
-
-.subtitulo-grafico {
-  font-size: 0.76rem;
-  color: var(--texto-suave);
-  font-weight: 600;
-}
-
 .legenda-mini {
   display: inline-flex;
   gap: 10px;
@@ -2651,38 +2056,6 @@ svg {
   height: 9px;
   border-radius: 3px;
   display: inline-block;
-}
-
-.coluna-periodo .valor-coluna {
-  font-size: 0.66rem;
-  font-weight: 800;
-  color: var(--grafico-1);
-  line-height: 1;
-}
-
-.grafico-periodo.poucas-colunas .coluna-periodo .barra-vertical {
-  max-width: 64px;
-}
-
-.grafico-periodo.poucas-colunas .legenda-periodo {
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.barra-grafico-linha .trilha-barra.empilhada {
-  display: flex;
-}
-
-.barra-grafico-linha .trilha-barra.empilhada i {
-  display: block;
-  height: 100%;
-}
-
-.andar-total {
-  font-size: 0.72rem;
-  color: var(--texto-suave);
-  font-weight: 600;
-  margin: -6px 0 12px 140px;
 }
 
 .vazio-dash {
@@ -3512,43 +2885,6 @@ svg {
 
 /* Celulares em geral (≤600px) */
 @media (max-width: 600px) {
-
-  .topo-admin,
-  .topo {
-    padding: 12px 14px;
-  }
-
-  .marca-admin,
-  .marca {
-    font-size: 1rem;
-    gap: 8px;
-  }
-
-  .marca-admin .selo-admin,
-  .marca .selo {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-  }
-
-  .titulos-admin span,
-  .marca .subtitulo {
-    font-size: 0.6rem;
-    letter-spacing: 1.2px;
-  }
-
-  .nav-admin,
-  .topo nav {
-    gap: 2px;
-  }
-
-  .nav-admin a,
-  .topo nav a,
-  .botao-sair {
-    padding: 8px 10px;
-    font-size: 0.8rem;
-  }
-
   .pagina-admin,
   .pagina {
     padding: 14px 12px 40px;
@@ -3581,23 +2917,6 @@ svg {
     margin-left: 0;
   }
 
-  .grade-cartoes-dash {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-
-  .cartao-dash {
-    padding: 14px;
-  }
-
-  .cartao-dash .valor-dash {
-    font-size: 1.5rem;
-  }
-
-  .grade-graficos {
-    grid-template-columns: 1fr;
-  }
-
   .barra-filtros-dashboard {
     align-items: stretch;
   }
@@ -3610,19 +2929,6 @@ svg {
     flex: 1;
     padding: 6px 8px;
     font-size: 0.76rem;
-  }
-
-  .andar-total {
-    margin-left: 0;
-  }
-
-  .painel-grafico {
-    padding: 14px;
-  }
-
-  .barra-grafico-linha .rotulo-barra {
-    width: 76px;
-    font-size: 0.72rem;
   }
 
   .modal-chamado-admin,
@@ -3707,16 +3013,6 @@ svg {
 
 /* Muito estreitos (320-360px) */
 @media (max-width: 360px) {
-  .grade-cartoes-dash {
-    grid-template-columns: 1fr;
-  }
-
-  .nav-admin a span,
-  .topo nav a span,
-  .botao-sair span {
-    display: none;
-  }
-
   .cartao-login,
   .modal-chamado-admin,
   .modal-chamado {
@@ -3726,10 +3022,6 @@ svg {
 
 /* Tablets */
 @media (max-width: 900px) {
-  .grade-graficos {
-    grid-template-columns: 1fr;
-  }
-
   .portal-grade {
     grid-template-columns: 1fr;
     max-width: 420px;
@@ -3755,10 +3047,6 @@ svg {
 
   .portal-caixa {
     max-width: 1040px;
-  }
-
-  .cartao-dash .valor-dash {
-    font-size: 2.2rem;
   }
 }
 
@@ -3816,8 +3104,6 @@ svg {
   .barra-relatorio { display: none; }
   .folha-relatorio { max-width: none; padding: 0; }
   .pagina-relatorio * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .pagina-relatorio .cartao-dash,
-  .pagina-relatorio .painel-grafico,
   .pagina-relatorio .dash-bento-card,
   .pagina-relatorio .dash-hero-card,
   .pagina-relatorio .rel-grid-2 {
@@ -3909,11 +3195,6 @@ svg {
   font-weight: 800;
   color: var(--texto);
 }
-
-.pagina-relatorio .grade-cartoes-dash { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.pagina-relatorio .grade-graficos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.pagina-relatorio .cartao-dash { padding: 14px 16px; }
-.pagina-relatorio .valor-dash { font-size: 1.5rem; }
 
 /* ==========================================================================
    Dashboard Bento Moderno (Enfermagem e Hotelaria)

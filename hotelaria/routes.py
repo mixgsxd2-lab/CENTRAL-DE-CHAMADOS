@@ -2,26 +2,32 @@
 import threading
 import time
 from datetime import timedelta
-from functools import wraps
 
 from flask import (
-    Blueprint, abort, current_app, g, render_template, request, redirect, url_for,
-    session, jsonify, flash,
+    Blueprint, abort, g, render_template, request, redirect, url_for,
+    session, jsonify,
 )
 
 from db import get_db, nova_conexao_standalone
 from timeutils import (
     agora, para_texto, parse_dt, limite_periodo, janela_comparativa_anterior,
-    agrupar_por_dia, agrupar_por_hora, serie_periodo, inicio_janela_24h, validar_data_iso,
+    calcular_comparativo, agrupar_por_dia, agrupar_por_hora, serie_periodo,
+    inicio_janela_24h, validar_data_iso,
 )
-from andares import ANDARES, leito_valido
-from ratelimit import esta_bloqueado, limpar_chave, registrar_falha
+from andares import leito_valido
 from realtime import notificar_hotelaria, stream_sse
+from enfermagem.acesso import acesso_atual
+from enfermagem.auth import acesso_paciente_requerido
+from enfermagem.leitos import leito_ativo
+from hotelaria.auth import (
+    andares_permitidos_sessao, andares_visiveis_sessao, auth_hotelaria,
+    limpar_sessao_hotelaria, login_requerido, pode_acessar_andar,
+)
 from hotelaria.models import (
     SERVICOS, META_ESPERA_MIN,
     STATUS_PENDENTE, STATUS_ANDAMENTO, STATUS_FINALIZADO,
     CONFIRMACAO_PENDENTE, CONFIRMACAO_RESOLVIDO, CONFIRMACAO_NAO_RESOLVIDO,
-    CONFIRMACAO_EXPIRADA, CONFIRMACAO_NA,
+    CONFIRMACAO_EXPIRADA,
     chamado_to_dict, mensagem_to_dict, avaliacao_to_dict, segundos_ate_poder_finalizar,
 )
 from hotelaria.services import criar_chamado_hotelaria
@@ -37,13 +43,14 @@ MAX_COMENTARIO = 300
 LIMITE_SEGURANCA_LISTAGEM = 500
 
 
-def _construir_filtros_dashboard(args, ignorar_periodo=False):
+def _construir_filtros(args, ignorar_periodo=False):
     clausulas = []
     params = []
 
     servico = args.get("servico")
     status = args.get("status")
     andar = args.get("andar")
+    leito = (args.get("leito") or "").strip()
     q = (args.get("q") or "").strip()
 
     if servico and servico != "todos":
@@ -52,6 +59,8 @@ def _construir_filtros_dashboard(args, ignorar_periodo=False):
     if status and status != "todos":
         clausulas.append("status = %s")
         params.append(status)
+    elif args.get("status_ativos"):
+        clausulas.append(f"status IN ('{STATUS_PENDENTE}', '{STATUS_ANDAMENTO}')")
     andares_permitidos = andares_permitidos_sessao()
     if andares_permitidos is not None:
         if andar:
@@ -66,6 +75,9 @@ def _construir_filtros_dashboard(args, ignorar_periodo=False):
     elif andar:
         clausulas.append("andar = %s")
         params.append(andar)
+    if leito:
+        clausulas.append("leito LIKE %s")
+        params.append(f"%{leito}%")
     if q:
         termo = f"%{q}%"
         clausulas.append("(leito LIKE %s OR descricao LIKE %s)")
@@ -90,61 +102,15 @@ def _construir_filtros_dashboard(args, ignorar_periodo=False):
 
     return clausulas, params
 
-from andares import andar_label
-from auth_api import destino_seguro_pos_login, resumo_usuario_header
-from hotelaria.auth import (
-    andares_permitidos_sessao, andares_visiveis_sessao,
-    autenticar_usuario_com_motivo, limpar_sessao_hotelaria, login_requerido,
-    pode_acessar_andar, pode_configurar_sessao, registrar_sessao_hotelaria,
-)
-
 
 @hotelaria_pages.context_processor
 def _injetar_permissoes_hotelaria():
-    restritos = andares_permitidos_sessao()
-    labels_restritos = [andar_label(a) for a in restritos] if restritos is not None else None
-    pode_configurar = pode_configurar_sessao()
-    usuario_header = None
-    if session.get("hotelaria_logado"):
-        usuario_header = resumo_usuario_header(
-            session.get("hotelaria_usuario"),
-            origem=session.get("hotelaria_auth_origem", "local"),
-            pode_configurar=pode_configurar,
-            andares_restritos=labels_restritos,
-        )
-    return {
-        "hotelaria_pode_configurar": pode_configurar,
-        "hotelaria_andares_restritos": labels_restritos,
-        "hotelaria_usuario_header": usuario_header,
-    }
+    return auth_hotelaria.contexto_template()
 
 
 @hotelaria_pages.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == "POST":
-        usuario = request.form.get("usuario", "").strip()
-        senha = request.form.get("senha", "").strip()
-        ip = request.remote_addr or "desconhecido"
-        chave_ip = f"hotelaria:ip:{ip}"
-        chave_usr = f"hotelaria:usr:{ip}:{usuario.lower()}"
-
-        if esta_bloqueado(chave_ip, max_tentativas=40) or esta_bloqueado(chave_usr, max_tentativas=8):
-            flash("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.")
-            return render_template("hotelaria/login.html"), 429
-
-        perfil, erro = autenticar_usuario_com_motivo(usuario, senha)
-        if perfil is not None:
-            limpar_chave(chave_usr)
-            registrar_sessao_hotelaria(perfil)
-            padrao = url_for("hotelaria_pages.central")
-            proximo = destino_seguro_pos_login(request.args.get("proximo"), padrao)
-            if not perfil["pode_configurar"] and proximo.startswith("/hotelaria/configuracoes"):
-                proximo = padrao
-            return redirect(proximo)
-        registrar_falha(chave_ip)
-        registrar_falha(chave_usr)
-        flash(erro or "Usuário ou senha inválidos.")
-    return render_template("hotelaria/login.html")
+    return auth_hotelaria.processar_login()
 
 
 @hotelaria_pages.route("/logout", methods=["POST"])
@@ -210,24 +176,12 @@ def _avaliacao_do_chamado(chamado_id):
         return cursor.fetchone()
 
 
-def _tem_mensagem_nao_lida(chamado_id):
-    db = get_db()
-    with db.cursor() as cursor:
-        cursor.execute("SELECT COUNT(*) AS total FROM hotelaria_mensagens WHERE chamado_id = %s AND remetente = 'paciente' AND lida_central = 0", (chamado_id,))
-        row = cursor.fetchone()
-    return row["total"] > 0
-
-
 def _chamado_completo_dict(chamado_id):
     row = _buscar_chamado_ou_404(chamado_id)
     mensagens = _mensagens_do_chamado(chamado_id)
     avaliacao_row = _avaliacao_do_chamado(chamado_id)
     nao_lida = any(m["remetente"] == "paciente" and not m["lida_central"] for m in mensagens)
     return chamado_to_dict(row, mensagens=mensagens, avaliacao_row=avaliacao_row, nao_lida=nao_lida)
-
-from enfermagem.acesso import acesso_atual
-from enfermagem.auth import acesso_paciente_requerido
-from enfermagem.leitos import leito_ativo
 
 
 def _payload_para_paciente(payload):
@@ -462,51 +416,7 @@ def api_central_resumo():
 @login_requerido
 def api_listar_chamados():
     db = get_db()
-    clausulas = []
-    params = []
-
-    servico = request.args.get("servico")
-    status = request.args.get("status")
-    andar = request.args.get("andar")
-    leito = (request.args.get("leito") or "").strip()
-    q = (request.args.get("q") or "").strip()
-
-    if servico and servico != "todos":
-        clausulas.append("servico = %s")
-        params.append(servico)
-    if status and status != "todos":
-        clausulas.append("status = %s")
-        params.append(status)
-    elif request.args.get("status_ativos"):
-        clausulas.append(f"status IN ('{STATUS_PENDENTE}', '{STATUS_ANDAMENTO}')")
-    andares_permitidos = andares_permitidos_sessao()
-    if andares_permitidos is not None:
-        if andar:
-            if andar in andares_permitidos:
-                clausulas.append("andar = %s")
-                params.append(andar)
-            else:
-                clausulas.append("1 = 0")
-        else:
-            clausulas.append("andar = ANY(%s)")
-            params.append(andares_permitidos)
-    elif andar:
-        clausulas.append("andar = %s")
-        params.append(andar)
-    if leito:
-        clausulas.append("leito LIKE %s")
-        params.append(f"%{leito}%")
-    if q:
-        termo = f"%{q}%"
-        clausulas.append("(leito LIKE %s OR descricao LIKE %s)")
-        params.extend([termo, termo])
-
-    periodo = request.args.get("periodo")
-    if periodo:
-        limite_data = limite_periodo(periodo)
-        if limite_data is not None:
-            clausulas.append("criado_em >= %s")
-            params.append(para_texto(limite_data))
+    clausulas, params = _construir_filtros(request.args)
 
     sql = "SELECT * FROM hotelaria_chamados"
     if clausulas:
@@ -517,20 +427,35 @@ def api_listar_chamados():
 
     limite = request.args.get("limite", type=int)
     offset = request.args.get("offset", type=int) or 0
+    limite_sql = limite or LIMITE_SEGURANCA_LISTAGEM
+
     with db.cursor() as cursor:
         cursor.execute(f"SELECT COUNT(*) AS total FROM ({sql}) AS contagem", params)
         total = cursor.fetchone()["total"]
-
-    limite_sql = limite or LIMITE_SEGURANCA_LISTAGEM
-    with db.cursor() as cursor:
         cursor.execute(sql + f" ORDER BY {ordem_sql} LIMIT %s OFFSET %s", params + [limite_sql, offset])
         linhas = cursor.fetchall()
 
-    resultado = []
-    for row in linhas:
-        nao_lida = _tem_mensagem_nao_lida(row["id"])
-        avaliacao_row = _avaliacao_do_chamado(row["id"])
-        resultado.append(chamado_to_dict(row, avaliacao_row=avaliacao_row, nao_lida=nao_lida))
+        ids = [row["id"] for row in linhas]
+        avaliacoes_por_id = {}
+        ids_nao_lidos = set()
+        if ids:
+            cursor.execute("SELECT * FROM hotelaria_avaliacoes WHERE chamado_id = ANY(%s)", (ids,))
+            avaliacoes_por_id = {a["chamado_id"]: a for a in cursor.fetchall()}
+            cursor.execute(
+                "SELECT DISTINCT chamado_id FROM hotelaria_mensagens "
+                "WHERE chamado_id = ANY(%s) AND remetente = 'paciente' AND lida_central = 0",
+                (ids,),
+            )
+            ids_nao_lidos = {m["chamado_id"] for m in cursor.fetchall()}
+
+    resultado = [
+        chamado_to_dict(
+            row,
+            avaliacao_row=avaliacoes_por_id.get(row["id"]),
+            nao_lida=row["id"] in ids_nao_lidos,
+        )
+        for row in linhas
+    ]
 
     resposta = jsonify(resultado)
     resposta.headers["X-Total-Count"] = str(total)
@@ -627,7 +552,7 @@ def api_marcar_lido(chamado_id):
 @login_requerido
 def api_dashboard_resumo():
     db = get_db()
-    clausulas, params = _construir_filtros_dashboard(request.args)
+    clausulas, params = _construir_filtros(request.args)
     sql = "SELECT * FROM hotelaria_chamados"
     if clausulas:
         sql += " WHERE " + " AND ".join(clausulas)
@@ -718,7 +643,7 @@ def api_dashboard_resumo():
 
     datas_24h = []
     if request.args.get("periodo") == "hoje":
-        clausulas_24h, params_24h = _construir_filtros_dashboard(request.args, ignorar_periodo=True)
+        clausulas_24h, params_24h = _construir_filtros(request.args, ignorar_periodo=True)
         clausulas_24h.append("criado_em >= %s")
         params_24h.append(para_texto(inicio_janela_24h()))
         with db.cursor() as cursor:
@@ -734,17 +659,13 @@ def api_dashboard_resumo():
     janela_anterior = janela_comparativa_anterior(periodo) if periodo else None
     if janela_anterior is not None:
         inicio_anterior, fim_anterior = janela_anterior
-        clausulas_ant, params_ant = _construir_filtros_dashboard(request.args, ignorar_periodo=True)
+        clausulas_ant, params_ant = _construir_filtros(request.args, ignorar_periodo=True)
         clausulas_ant = clausulas_ant + ["criado_em >= %s", "criado_em < %s"]
         params_ant = params_ant + [para_texto(inicio_anterior), para_texto(fim_anterior)]
         with db.cursor() as cursor:
             cursor.execute("SELECT COUNT(*) AS total FROM hotelaria_chamados WHERE " + " AND ".join(clausulas_ant), params_ant)
             total_anterior = cursor.fetchone()["total"]
-        if total_anterior > 0:
-            delta_percentual = round(((total - total_anterior) / total_anterior) * 100, 1)
-        else:
-            delta_percentual = 100.0 if total > 0 else 0.0
-        comparativo = {"total_anterior": total_anterior, "delta_percentual": delta_percentual}
+        comparativo = calcular_comparativo(total, total_anterior)
 
     return jsonify({
         "total": total,
